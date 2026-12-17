@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="datastore/" />
+        <exclude domain="file" path="coil_video_thumbs/" />
+        <exclude domain="sharedpref" path="captura_permission_prefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="datastore/" />
+        <exclude domain="file" path="coil_video_thumbs/" />
+    </device-transfer>
+</data-extraction-rules>

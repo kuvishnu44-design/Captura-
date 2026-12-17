@@ -1,0 +1,15 @@
+# Startup & critical capture hot-path Baseline Profile for Captura Studio
+HSPLcom/brand/gamerec/CapturaApp;->**(**)**
+HSPLcom/brand/gamerec/MainActivity;->**(**)**
+HSPLcom/brand/gamerec/ui/AppViewModel;->**(**)**
+HSPLcom/brand/gamerec/ui/navigation/**->**(**)**
+HSPLcom/brand/gamerec/ui/theme/**->**(**)**
+HSPLcom/brand/gamerec/ui/screens/splash/**->**(**)**
+HSPLcom/brand/gamerec/ui/screens/home/**->**(**)**
+HSPLcom/brand/gamerec/ui/components/VideoManualControlsKt;->**(**)**
+HSPLcom/brand/gamerec/settings/SettingsRepository;->**(**)**
+HSPLcom/brand/gamerec/recorder/capabilities/DeviceCapabilityInspector;->**(**)**
+HSPLcom/brand/gamerec/recorder/service/ScreenRecordService;->**(**)**
+HSPLcom/brand/gamerec/recorder/engine/VideoEncoderPipeline;->**(**)**
+HSPLcom/brand/gamerec/recorder/engine/AudioCapturePipeline;->**(**)**
+HSPLcom/brand/gamerec/recorder/engine/MediaMuxerCoordinator;->**(**)**

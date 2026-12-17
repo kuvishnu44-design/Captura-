@@ -1,0 +1,6 @@
+{
+  "name": "Captura",
+  "description": "Pro mobile gaming screen recorder with customizable overlays, profiles, and MediaCodec capture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

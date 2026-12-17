@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer hexagonal aperture ring inside 66dp safe zone -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,24 L80,39 L80,69 L54,84 L28,69 L28,39 Z M54,31 L34,42.5 L34,65.5 L54,77 L74,65.5 L74,42.5 Z" />
+    <!-- Inner play / capture triangle -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M45,42 L67,54 L45,66 Z" />
+    <!-- Record core dot -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M68,54 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+</vector>

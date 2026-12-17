@@ -1,0 +1,124 @@
+package com.brand.gamerec.recorder
+
+import android.content.ContextWrapper
+import com.brand.gamerec.recorder.capabilities.CodecCapabilityProfile
+import com.brand.gamerec.recorder.capabilities.DeviceCapabilities
+import com.brand.gamerec.recorder.capabilities.DeviceCapabilityInspector
+import com.brand.gamerec.settings.AudioSourceMode
+import com.brand.gamerec.settings.BitrateMode
+import com.brand.gamerec.settings.RecordingOrientation
+import com.brand.gamerec.settings.RecordingSettings
+import com.brand.gamerec.settings.ResolutionTier
+import com.brand.gamerec.settings.VideoCodec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DeviceCapabilitiesAndVideoConfigTest {
+
+    private fun sampleCapabilities(
+        maxEncoderFps: Int = 120,
+        maxDisplayRefreshHz: Int = 60,
+        supportedCodecs: List<VideoCodec> = listOf(VideoCodec.H264)
+    ): DeviceCapabilities {
+        val h264 = CodecCapabilityProfile(
+            codec = VideoCodec.H264,
+            codecName = "OMX.test.avc.encoder",
+            supportedResolutions = listOf(
+                ResolutionTier.SD_480,
+                ResolutionTier.HD_720,
+                ResolutionTier.FHD_1080
+            ),
+            supportedFps = listOf(24, 30, 45, 60, 90, 120).filter { it <= maxEncoderFps },
+            maxFps = maxEncoderFps,
+            maxSupportedWidth = 1920,
+            maxSupportedHeight = 1080,
+            minSupportedWidth = 320,
+            minSupportedHeight = 240,
+            minBitrateMbps = 1f,
+            maxBitrateMbps = 100f,
+            supportsCbr = true,
+            widthAlignment = 2,
+            heightAlignment = 2
+        )
+        return DeviceCapabilities(
+            supportedCodecs = supportedCodecs,
+            codecProfiles = mapOf(VideoCodec.H264 to h264),
+            supportedResolutions = h264.supportedResolutions,
+            supportedFps = h264.supportedFps,
+            supportedDisplayRefreshRatesHz = listOf(maxDisplayRefreshHz),
+            activeDisplayRefreshHz = maxDisplayRefreshHz,
+            maxDisplayRefreshHz = maxDisplayRefreshHz,
+            nativeDisplayWidthPx = 1080,
+            nativeDisplayHeightPx = 2400,
+            minBitrateMbps = 1f,
+            maxBitrateMbps = 100f,
+            supportsCbr = true
+        )
+    }
+
+    @Test
+    fun `roundToEven snaps odd dimensions up to even numbers within bounds`() {
+        assertEquals(1920, RecordingSettings.roundToEven(1919))
+        assertEquals(1080, RecordingSettings.roundToEven(1080))
+        assertEquals(128, RecordingSettings.roundToEven(10))
+        assertEquals(7680, RecordingSettings.roundToEven(9999))
+    }
+
+    @Test
+    fun `validateCustomResolution aligns dimensions and rejects oversized dimensions`() {
+        val caps = sampleCapabilities()
+        val ok = caps.validateCustomResolution(VideoCodec.H264, 1281, 719)
+        assertTrue(ok.isSupported)
+        assertEquals(0, ok.roundedWidth % 2)
+        assertEquals(0, ok.roundedHeight % 2)
+        assertNull(ok.reason)
+
+        val tooBig = caps.validateCustomResolution(VideoCodec.H264, 4096, 2160)
+        assertFalse(tooBig.isSupported)
+        assertNotNull(tooBig.reason)
+    }
+
+    @Test
+    fun `checkFpsSupport allows encoder 120fps on 60hz display with warning note`() {
+        val caps = sampleCapabilities(maxEncoderFps = 120, maxDisplayRefreshHz = 60)
+        val fps120 = caps.checkFpsSupport(VideoCodec.H264, 120)
+        assertTrue(fps120.encoderSupported)
+        assertNull(fps120.encoderReason)
+        assertTrue(fps120.exceedsDisplayRefresh)
+        assertNotNull(fps120.displayNote)
+    }
+
+    @Test
+    fun `checkFpsSupport marks unsupported encoder fps with clear reason`() {
+        val caps = sampleCapabilities(maxEncoderFps = 60, maxDisplayRefreshHz = 120)
+        val fps120 = caps.checkFpsSupport(VideoCodec.H264, 120)
+        assertFalse(fps120.encoderSupported)
+        assertNotNull(fps120.encoderReason)
+        assertFalse(fps120.exceedsDisplayRefresh)
+    }
+
+    @Test
+    fun `buildEffectiveSummary estimates file size per minute and reports H265 fallback`() {
+        val inspector = DeviceCapabilityInspector(ContextWrapper(null))
+        val caps = sampleCapabilities(supportedCodecs = listOf(VideoCodec.H264))
+        val settings = RecordingSettings(
+            codec = VideoCodec.H265,
+            resolution = ResolutionTier.FHD_1080,
+            fps = 90,
+            bitrateMbps = 16f,
+            bitrateMode = BitrateMode.CBR,
+            orientation = RecordingOrientation.ORIGINAL,
+            audioSourceMode = AudioSourceMode.NONE
+        )
+        val summary = inspector.buildEffectiveSummary(settings, caps)
+        assertEquals(VideoCodec.H264, summary.codec)
+        assertTrue(summary.codecFallbackActive)
+        assertEquals(90, summary.fps)
+        assertEquals(120f, summary.estimatedMbPerMinute, 0.5f)
+        assertNotNull(summary.displayRefreshNote)
+    }
+}

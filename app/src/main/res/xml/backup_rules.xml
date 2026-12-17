@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="file" path="datastore/" />
+    <exclude domain="file" path="coil_video_thumbs/" />
+    <exclude domain="sharedpref" path="captura_permission_prefs.xml" />
+</full-backup-content>
