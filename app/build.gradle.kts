@@ -11,11 +11,11 @@ plugins {
 }
 
 android {
-  namespace = "com.brand.gamerec"
+  namespace = "com.brand.screenrec"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.brand.gamerec"
+    applicationId = "com.brand.screenrec"
     minSdk = 29
     targetSdk = 36
     versionCode = 1

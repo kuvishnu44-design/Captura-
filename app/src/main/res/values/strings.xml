@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Captura</string>
-    <string name="tagline">PRECISION GAME CAPTURE</string>
+    <string name="tagline">PRECISION SCREEN RECORDER</string>
     <string name="tile_record_label">Captura Record</string>
 
     <!-- Navigation -->
@@ -10,7 +10,7 @@
 
     <!-- Notification Channels -->
     <string name="channel_recording_name">Screen Recording</string>
-    <string name="channel_recording_desc">Ongoing status and quick controls while recording gameplay</string>
+    <string name="channel_recording_desc">Ongoing status and quick controls while recording</string>
     <string name="channel_alerts_name">Capture Alerts</string>
     <string name="channel_alerts_desc">Saved clip notifications and encoding status</string>
     <string name="channel_export_name">Clip Export &amp; Trim</string>
@@ -26,7 +26,7 @@
     <string name="onboarding_page1_title">Record Up to 4K &amp; 120 FPS</string>
     <string name="onboarding_page1_body">Hardware-accelerated H.264 &amp; H.265 capture with MP4, MKV, or WebM containers and razor-sharp frame pacing.</string>
     <string name="onboarding_page2_title">Dual Audio &amp; Optional Watermark</string>
-    <string name="onboarding_page2_body">Mix internal game sound and voice mic at 48 kHz, and add your own optional text or image watermark only if you want one.</string>
+    <string name="onboarding_page2_body">Mix internal device audio and voice mic at 48 kHz, and add your own optional text or image watermark only if you want one.</string>
     <string name="onboarding_page3_title">Themes, Icons &amp; Floating HUD</string>
     <string name="onboarding_page3_body">Tune System, AMOLED, or Light surfaces, alternate app icons, shake-to-stop, and customizable floating HUD controls.</string>
 
@@ -42,19 +42,19 @@
     <string name="perm_projection_note">Screen capture consent (MediaProjection) is only requested when you press Record.</string>
 
     <string name="perm_audio_title">Microphone &amp; Internal Audio</string>
-    <string name="perm_audio_reason">Captura needs audio access to capture crisp internal game sound and your voice commentary with independent mix sliders.</string>
+    <string name="perm_audio_reason">Captura needs audio access to capture crisp internal playback sound and your voice commentary with independent mix sliders.</string>
 
     <string name="perm_notif_title">Recording Controls &amp; Status</string>
-    <string name="perm_notif_reason">Displays a persistent low-priority notification so you can pause, stop, or monitor elapsed time from anywhere.</string>
+    <string name="perm_notif_reason">Displays a persistent low-priority notification so you can pause, stop, close, or monitor elapsed time from anywhere.</string>
 
     <string name="perm_overlay_title">Floating HUD Controls</string>
-    <string name="perm_overlay_reason">Allows Captura to render your customizable floating record bubble, timer, and facecam over active games. Opens Android overlay settings.</string>
+    <string name="perm_overlay_reason">Allows Captura to render your customizable floating record bubble, timer, and facecam over active apps. Opens Android overlay settings.</string>
 
     <string name="perm_camera_title">Facecam Overlay</string>
-    <string name="perm_camera_reason">Enables optional live facecam commentary inside a movable circle or rounded-square frame while you play.</string>
+    <string name="perm_camera_reason">Enables optional live facecam commentary inside a movable circle, rounded square, rectangle, or hexagon frame while you record.</string>
 
     <string name="perm_battery_title">Unrestricted Long Sessions</string>
-    <string name="perm_battery_reason">Prevents Android from throttling or killing the background encoder during marathon gameplay recordings.</string>
+    <string name="perm_battery_reason">Prevents Android from throttling or killing the background encoder during long recording sessions.</string>
 
     <string name="perm_all_set_title">All Set for Capture</string>
     <string name="perm_all_set_body">Your audio, controls, and background readiness are configured. Screen capture consent will prompt when you tap Record.</string>
@@ -70,7 +70,7 @@
     <!-- Library, Player & Trimmer -->
     <string name="library_title">Capture Library</string>
     <string name="library_empty_title">No Clips Captured Yet</string>
-    <string name="library_empty_body">Your recorded gameplay sessions and screenshots will appear here with instant Media3 trim, rename, and share.</string>
+    <string name="library_empty_body">Your recorded sessions and screenshots will appear here with instant Media3 trim, rename, and share.</string>
     <string name="player_title">Clip Player</string>
     <string name="trimmer_title">Precision Trimmer</string>
 
@@ -90,4 +90,5 @@
     <string name="settings_privacy_note_body">Zero ads, zero account sign-in, and zero user-identifying analytics. All video, audio, overlays, and JSON backups stay under your control on your device.</string>
     <string name="overlay_settings_title">Floating HUD Studio</string>
     <string name="overlay_reset_defaults">Reset Defaults</string>
+    <string name="facecam_setup_title">Facecam Setup</string>
 </resources>

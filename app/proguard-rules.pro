@@ -5,8 +5,8 @@
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
 # Entry points & Android components
--keep public class com.brand.gamerec.CapturaApp
--keep public class com.brand.gamerec.MainActivity
+-keep public class com.brand.screenrec.CapturaApp
+-keep public class com.brand.screenrec.MainActivity
 -keep public class * extends android.app.Service
 -keep public class * extends android.service.quicksettings.TileService
 -keep public class * extends android.app.Activity
@@ -23,12 +23,12 @@
 # Kotlinx Serialization DTOs (SettingsBackupCodec + Navigation routes)
 -keepattributes *Annotation*,InnerClasses
 -dontnote kotlinx.serialization.SerializationKt
--keep,includedescriptorclasses class com.brand.gamerec.settings.**$$serializer { *; }
--keep,includedescriptorclasses class com.brand.gamerec.ui.navigation.**$$serializer { *; }
--keepclassmembers class com.brand.gamerec.settings.** {
+-keep,includedescriptorclasses class com.brand.screenrec.settings.**$$serializer { *; }
+-keep,includedescriptorclasses class com.brand.screenrec.ui.navigation.**$$serializer { *; }
+-keepclassmembers class com.brand.screenrec.settings.** {
     *** Companion;
 }
--keepclassmembers class com.brand.gamerec.ui.navigation.** {
+-keepclassmembers class com.brand.screenrec.ui.navigation.** {
     *** Companion;
 }
 -keepclasseswithmembers class * {
@@ -55,8 +55,8 @@
 -keepclassmembers class android.media.MediaCodecInfo$VideoCapabilities { *; }
 -keepclassmembers class android.media.MediaCodecInfo$EncoderCapabilities { *; }
 -keepclassmembers class android.media.MediaFormat { *; }
--keep class com.brand.gamerec.recorder.engine.** { *; }
--keep class com.brand.gamerec.recorder.capabilities.** { *; }
+-keep class com.brand.screenrec.recorder.engine.** { *; }
+-keep class com.brand.screenrec.recorder.capabilities.** { *; }
 
 # WorkManager + HiltWorker
 -keep class * extends androidx.work.Worker

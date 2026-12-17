@@ -5,8 +5,8 @@
 ## 1. Build & Release Configuration Checklist
 
 ### App & SDK Targets
-- **Application ID:** `com.brand.gamerec`
-- **Namespace:** `com.brand.gamerec`
+- **Application ID:** `com.brand.screenrec`
+- **Namespace:** `com.brand.screenrec`
 - **`compileSdk`:** 36 (Android 16)
 - **`targetSdk`:** 36 (Android 16)
 - **`minSdk`:** 29 (Android 10 — native `AudioPlaybackCapture` baseline)
@@ -25,7 +25,7 @@
   - **Kotlinx Serialization:** `$$serializer`, `Companion`, `@kotlinx.serialization.Serializable` fields (Settings JSON backup & Navigation routes)
   - **Media3:** `androidx.media3.**` (ExoPlayer, Transformer, Effect)
   - **CameraX:** `Camera2Config$DefaultProvider`, `androidx.camera.core.**`, `androidx.camera.lifecycle.**`
-  - **MediaCodec / MediaFormat / EGL:** `MediaCodecInfo$VideoCapabilities`, `MediaCodecInfo$EncoderCapabilities`, `MediaFormat`, `com.brand.gamerec.recorder.engine.**`, `com.brand.gamerec.recorder.capabilities.**`
+  - **MediaCodec / MediaFormat / EGL:** `MediaCodecInfo$VideoCapabilities`, `MediaCodecInfo$EncoderCapabilities`, `MediaFormat`, `com.brand.screenrec.recorder.engine.**`, `com.brand.screenrec.recorder.capabilities.**`
   - **Stack Trace De-obfuscation:** `-keepattributes SourceFile,LineNumberTable` + `-renamesourcefileattribute SourceFile` (upload `app/build/outputs/mapping/release/mapping.txt` to Google Play Console on every release).
 
 ### Signing Config (`keystore.properties` — Never Committed)
@@ -86,7 +86,7 @@
 | **`POST_NOTIFICATIONS` Flow (Android 13+)** | PASS | Requested via runtime `ActivityResultContracts.RequestPermission` with clear rationale in Onboarding Permissions Wizard and Settings. |
 | **Scoped Storage Only (Zero Broad Storage)** | PASS | Recordings/screenshots save strictly via `MediaStore` (`Movies/Captura`, `Pictures/Captura`); watermark picking uses `ActivityResultContracts.PickVisualMedia`; JSON backup/restore uses `CreateDocument`/`OpenDocument`. Zero `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, or `MANAGE_EXTERNAL_STORAGE`. |
 | **Restricted Permissions Minimized** | PASS | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` removed from `AndroidManifest.xml` (`PermissionManager` opens system `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`). |
-| **`SYSTEM_ALERT_WINDOW` Optional & No-Overlay Mode** | PASS | `PermissionStep.SYSTEM_ALERT_WINDOW.isOptional = true`; excluded from mandatory onboarding; `AndroidPermissionSystemChecker.isOverlayFeatureSupported()` detects low-RAM/Android Go or missing overlay settings screen and automatically enters **No-Overlay Mode** (hides Floating HUD, uses Standby/Recording notification Start/Pause/Stop, Quick Tile, Shake-to-Stop, and recording-only EGL Facecam). |
+| **`SYSTEM_ALERT_WINDOW` Optional & No-Overlay Mode** | PASS | `PermissionStep.SYSTEM_ALERT_WINDOW.isOptional = true`; excluded from mandatory onboarding; `AndroidPermissionSystemChecker.isOverlayFeatureSupported()` detects low-RAM/Android Go or missing overlay settings screen and automatically enters **No-Overlay Mode** (hides Floating HUD, uses Standby/Recording notification Start/Pause/Stop/Close, Quick Tile, Shake-to-Stop, and recording-only EGL Facecam). |
 
 ---
 
@@ -98,19 +98,19 @@
 | **Android Versions** | Android 10 (API 29), Android 12 (API 31), Android 13 (API 33), Android 14 (API 34), Android 15 (API 35, 16 KB mode), Android 16 (API 36, adaptive resizability) |
 | **Hardware Tiers** | Budget/Mid-range (3–4 GB RAM, MediaTek Helio / Snapdragon 6xx, 60 Hz LCD) & Flagship (12+ GB RAM, Snapdragon 8 Gen 3/Elite or Tensor G4/G5, 120 Hz LTPO OLED) |
 | **Display Refresh Rates** | Fixed 60 Hz, Dual 60/90 Hz, Variable 1–120 Hz LTPO (verify FPS UI shows encoder capabilities & screen refresh note cleanly) |
-| **OEM Skins** | Samsung One UI (Game Booster conflict check), Xiaomi HyperOS/MIUI (background autostart / overlay restrictions), OnePlus OxygenOS, Google Pixel Stock |
+| **OEM Skins** | Samsung One UI, Xiaomi HyperOS/MIUI (background autostart / overlay restrictions), OnePlus OxygenOS, Google Pixel Stock |
 
 ### Critical Functional & Stress Test Cases
-1. **Marathon Capture (60+ Minutes):** 1080p 60 FPS @ 16 Mbps + Game & Mic audio; verify zero A/V drift, stable memory footprint, no thermal encoder crash, and valid playable `.mp4` index.
+1. **Marathon Capture (60+ Minutes):** 1080p 60 FPS @ 16 Mbps + Internal & Mic audio; verify zero A/V drift, stable memory footprint, no thermal encoder crash, and valid playable `.mp4` index.
 2. **Low Storage Auto-Stop:** Reduce device free space below configured threshold (e.g., 150 MB); confirm 5-second monitor safely finalizes `MediaMuxer` and saves partial clip with notification.
 3. **Incoming Phone Call Interruption:** Receive a cellular/VoIP call mid-recording with *Pause on Incoming Call* enabled; verify `AudioManager.MODE_RINGTONE`/`MODE_IN_CALL` triggers gapless `PAUSE`, and call termination auto-resumes with valid monotonic timestamps.
 4. **App Swiped From Recents (`onTaskRemoved`):** Swipe Captura away while recording is live; verify `ScreenRecordService.onTaskRemoved` triggers synchronous flush and saves partial clip to `Movies/Captura`.
-5. **Mid-Recording Rotation (`Original` vs `Portrait` vs `Landscape`):** Rotate device 90° during gameplay; verify `DisplayListener` invokes `VirtualDisplay.resize` and keeps `Original` aspect ratio crisp or holds locked orientation.
-6. **A/V Sync Verification:** Record a rhythm game or frame-counter test app for 15 minutes at 60 FPS & 120 FPS; confirm audio-video offset < ±30 ms in Media3 Player.
-7. **Internal Audio Blocked by Third-Party App:** Record a DRM/opt-out app (`ALLOW_CAPTURE_BY_NONE`); verify `AudioCapturePipeline` emits `isInternalAudioSilentWarning = true`, shows non-blocking banner on Home, and avoids silence-crash.
+5. **Mid-Recording Rotation (`Original` vs `Portrait` vs `Landscape`):** Rotate device 90° during recording; verify `DisplayListener` invokes `VirtualDisplay.resize` and keeps `Original` aspect ratio crisp or holds locked orientation.
+6. **A/V Sync Verification:** Record a rhythm or frame-counter test app for 15 minutes at 60 FPS & 120 FPS; confirm audio-video offset < ±30 ms in Media3 Player.
+7. **Internal Audio Blocked by Third-Party App:** Record a DRM/opt-out app (`ALLOW_CAPTURE_BY_NONE`); verify `AudioCapturePipeline` emits `isInternalAudioSilentWarning = true`, shows notice `"This app blocks internal audio capture."` on Home with Mic Mode switch, and avoids silence-crash.
 8. **Permission Revoked Mid-Session / Background:** Revoke `RECORD_AUDIO`, `CAMERA`, or `SYSTEM_ALERT_WINDOW` in Android Settings; confirm `FloatingOverlayService` exits silently into No-Overlay Mode without nagging, and `ScreenRecordService` degrades gracefully without crashing.
 9. **Battery Saver / Aggressive OEM Kill:** Enable system Battery Saver during 30-minute capture; confirm foreground notification remains pinned and `MediaProjection.Callback.onStop()` cleanly saves clip if OS reclaims session.
-10. **No-Overlay Mode + Facecam Recording-Only Test:** Verify on Android Go / denied overlay device that Floating HUD UI is completely hidden, Standby Notification **Start**, Quick Settings tile, Shake-to-Stop, and CameraX + EGL recording-only Facecam compose cleanly into final MP4.
+10. **No-Overlay Mode + Facecam Recording-Only Test:** Verify on Android Go / denied overlay device that Floating HUD UI is completely hidden, Standby Notification **Start / Close**, Quick Settings tile, Shake-to-Stop, and CameraX + EGL recording-only Facecam compose cleanly into final MP4.
 
 ### Crash-Free & Privacy Consistency Check
 - **Zero Crashlytics / Telemetry SDKs:** No Firebase Crashlytics, Analytics, or third-party error-reporting libraries are compiled or initialized in `CapturaApp` or `app/build.gradle.kts`, keeping the app 100% consistent with the **Zero Data Collection / On-Device Only** Privacy Policy.
