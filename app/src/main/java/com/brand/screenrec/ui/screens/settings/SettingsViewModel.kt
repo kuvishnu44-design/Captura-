@@ -23,18 +23,14 @@ import com.brand.screenrec.recorder.capabilities.DeviceCapabilities
 import com.brand.screenrec.recorder.capabilities.DeviceCapabilityInspector
 import com.brand.screenrec.recorder.capabilities.EffectiveOutputSummary
 import com.brand.screenrec.recorder.service.CapturaTileService
-import com.brand.screenrec.settings.AccentPreset
 import com.brand.screenrec.settings.AppIconOption
 import com.brand.screenrec.settings.AudioSourceMode
 import com.brand.screenrec.settings.BitrateMode
 import com.brand.screenrec.settings.FilenameTemplateParser
-import com.brand.screenrec.settings.FontChoice
 import com.brand.screenrec.settings.FullSettingsSnapshot
 import com.brand.screenrec.settings.RecordingOrientation
 import com.brand.screenrec.settings.ResolutionTier
-import com.brand.screenrec.settings.SettingsBackupCodec
 import com.brand.screenrec.settings.SettingsRepository
-import com.brand.screenrec.settings.ThemeMode
 import com.brand.screenrec.settings.VideoCodec
 import com.brand.screenrec.settings.VideoContainer
 import com.brand.screenrec.settings.WatermarkMode
@@ -78,7 +74,6 @@ sealed interface SettingsUiEvent {
     data class ShowMessage(val message: String) : SettingsUiEvent
     data class LaunchIntentSender(val intentSender: IntentSender) : SettingsUiEvent
     data class LaunchIntent(val intent: Intent) : SettingsUiEvent
-    data class ShareJsonBackup(val jsonText: String, val fileName: String) : SettingsUiEvent
 }
 
 @HiltViewModel
@@ -89,7 +84,6 @@ class SettingsViewModel @Inject constructor(
     private val mediaLibraryRepository: MediaLibraryRepository,
     private val permissionManager: PermissionManager,
     private val appIconManager: AppIconManager,
-    private val backupCodec: SettingsBackupCodec,
     private val integrityChecker: AppIntegrityChecker
 ) : ViewModel() {
 
@@ -183,6 +177,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setBitrateMbps(mbps: Float) = launchMutation {
         settingsRepository.setBitrateMbps(mbps)
+    }
+
+    fun useAutoBitrate() = launchMutation {
+        settingsRepository.useAutoBitrate()
     }
 
     fun setBitrateMode(mode: BitrateMode) = launchMutation {
@@ -362,27 +360,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    // Appearance & Optional Watermark
-    fun setThemeMode(mode: ThemeMode) = launchMutation {
-        settingsRepository.setThemeMode(mode)
-    }
-
-    fun setAccentPreset(preset: AccentPreset) = launchMutation {
-        settingsRepository.setAccentPreset(preset)
-        if (preset.prefersAmoled) {
-            settingsRepository.setThemeMode(ThemeMode.AMOLED_BLACK)
-        }
-    }
-
-    fun setCustomDualAccentHex(primaryHex: Long, secondaryHex: Long) = launchMutation {
-        settingsRepository.setCustomAccentHex(primaryHex)
-        settingsRepository.setCustomSecondaryHex(secondaryHex)
-    }
-
-    fun setFontChoice(fontChoice: FontChoice) = launchMutation {
-        settingsRepository.setFontChoice(fontChoice)
-    }
-
+    // App Icon & Optional Watermark
     fun setAppIconOption(option: AppIconOption) {
         viewModelScope.launch {
             settingsRepository.setAppIconOption(option)
@@ -452,84 +430,7 @@ class SettingsViewModel @Inject constructor(
         _events.tryEmit(SettingsUiEvent.LaunchIntent(permissionManager.createBatteryOptimizationIntent()))
     }
 
-    // Backup / Restore / Reset
-    suspend fun generateBackupJson(): String {
-        val snapshot = settingsRepository.getFullSnapshotNow()
-        return backupCodec.encode(snapshot)
-    }
-
-    fun shareBackupJson() {
-        viewModelScope.launch {
-            val json = generateBackupJson()
-            _events.emit(
-                SettingsUiEvent.ShareJsonBackup(
-                    jsonText = json,
-                    fileName = "captura_settings_backup.json"
-                )
-            )
-        }
-    }
-
-    fun writeBackupToUri(uri: Uri) {
-        viewModelScope.launch {
-            busyFlow.value = true
-            val result = runCatching {
-                val json = generateBackupJson()
-                withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(json.toByteArray(Charsets.UTF_8))
-                    } ?: error("Unable to open destination file.")
-                }
-            }
-            busyFlow.value = false
-            _events.emit(
-                SettingsUiEvent.ShowMessage(
-                    if (result.isSuccess) "Settings backup saved as JSON."
-                    else "Export failed: ${result.exceptionOrNull()?.localizedMessage ?: "Unknown error"}"
-                )
-            )
-        }
-    }
-
-    fun importBackupJson(rawJson: String, onCompleted: (Boolean, String) -> Unit = { _, _ -> }) {
-        viewModelScope.launch {
-            busyFlow.value = true
-            val decoded = backupCodec.decode(rawJson)
-            if (decoded.isSuccess) {
-                val snapshot = decoded.getOrThrow()
-                settingsRepository.restoreFromSnapshot(snapshot)
-                withContext(Dispatchers.Default) {
-                    appIconManager.applyAppIcon(snapshot.themeConfig.appIcon)
-                }
-                busyFlow.value = false
-                val msg = "All studio settings restored from JSON backup."
-                _events.emit(SettingsUiEvent.ShowMessage(msg))
-                onCompleted(true, msg)
-            } else {
-                busyFlow.value = false
-                val errMsg = decoded.exceptionOrNull()?.localizedMessage ?: "Invalid backup JSON."
-                onCompleted(false, errMsg)
-            }
-        }
-    }
-
-    fun readBackupFromUri(uri: Uri, onLoaded: (String) -> Unit) {
-        viewModelScope.launch {
-            val text = withContext(Dispatchers.IO) {
-                runCatching {
-                    appContext.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
-                        it.readText()
-                    }
-                }.getOrNull()
-            }
-            if (text.isNullOrBlank()) {
-                _events.emit(SettingsUiEvent.ShowMessage("Unable to read backup file."))
-            } else {
-                onLoaded(text)
-            }
-        }
-    }
-
+    // Reset
     fun resetAllSettings() {
         viewModelScope.launch {
             busyFlow.value = true

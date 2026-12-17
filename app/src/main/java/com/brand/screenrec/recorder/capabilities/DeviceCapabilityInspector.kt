@@ -367,7 +367,19 @@ class DeviceCapabilityInspector @Inject constructor(
         }
 
         val minMbps = profile?.minBitrateMbps ?: capabilities.minBitrateMbps
-        val clampedMbps = settings.bitrateMbps.coerceIn(minMbps, 100f)
+        val selectedMbps = if (settings.isManualBitrateOverride) {
+            settings.bitrateMbps
+        } else {
+            RecordingSettings.recommendedBitrateMbps(
+                resolution = settings.resolution,
+                fps = effectiveFps,
+                customWidth = alignedW,
+                customHeight = alignedH,
+                nativeWidth = safeDispW,
+                nativeHeight = safeDispH
+            )
+        }
+        val clampedMbps = selectedMbps.coerceIn(minMbps, 100f)
         val bitrateBps = (clampedMbps * 1_000_000f).roundToInt()
 
         val bitrateMode = if (settings.bitrateMode == BitrateMode.CBR && (profile?.supportsCbr != false)) {

@@ -1,8 +1,6 @@
 package com.brand.screenrec.recorder.engine
 
 import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.SurfaceTexture
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
@@ -12,8 +10,11 @@ import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.GLUtils
+import android.graphics.Color
+import android.graphics.SurfaceTexture
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import com.brand.screenrec.settings.FacecamConfig
@@ -27,13 +28,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * OpenGL ES 2.0 compositor bridging a VirtualDisplay [Surface] into a MediaCodec encoder input
  * [Surface], compositing the screen texture + optional Facecam camera texture according to
- * [FacecamConfig] (percentage position/size, shape, border color/width, opacity, mirror, corner snap).
+ * [FacecamConfig], and driving periodic redraws at [targetFps] so static screens continue
+ * emitting encoded frames smoothly.
  */
 class EglFacecamCompositor(
     private val encoderInputSurface: Surface,
     private val outputWidth: Int,
     private val outputHeight: Int,
     private val initialFacecamConfig: FacecamConfig,
+    private val targetFps: Int = 30,
     private val facecamBitmapProvider: () -> Bitmap?
 ) {
     private var renderThread: HandlerThread? = null
@@ -51,13 +54,19 @@ class EglFacecamCompositor(
     private var surfaceTexture: SurfaceTexture? = null
     private var virtualDisplaySurface: Surface? = null
 
-    private val texMatrix = FloatArray(16)
+    private val texMatrix = FloatArray(16).apply {
+        android.opengl.Matrix.setIdentityM(this, 0)
+    }
     private val vertexBuffer: FloatBuffer = createFloatBuffer(QUAD_VERTICES)
     private val overlayVertexBuffer: FloatBuffer = createFloatBuffer(QUAD_VERTICES)
     private val texCoordBuffer: FloatBuffer = createFloatBuffer(TEX_COORDS)
     private val flippedTexCoordBuffer: FloatBuffer = createFloatBuffer(TEX_COORDS_FLIPPED_Y)
 
     private val released = AtomicBoolean(false)
+    private val hasScreenFrame = AtomicBoolean(false)
+    private var lastDrawRealtimeNs = 0L
+
+    private val frameIntervalMs: Long = (1000L / targetFps.coerceIn(15, 120)).coerceAtLeast(8L)
 
     @Volatile
     private var paused = false
@@ -70,6 +79,21 @@ class EglFacecamCompositor(
 
     @Volatile
     private var currentFacecamConfig: FacecamConfig = initialFacecamConfig
+
+    private val frameRepeatRunnable = object : Runnable {
+        override fun run() {
+            if (released.get()) return
+            val handler = renderHandler ?: return
+            if (!paused) {
+                val nowNs = SystemClock.elapsedRealtimeNanos()
+                val minIntervalNs = frameIntervalMs * 1_000_000L * 9L / 10L
+                if (nowNs - lastDrawRealtimeNs >= minIntervalNs) {
+                    renderCurrentScene(presentationTimeNs = nowNs)
+                }
+            }
+            handler.postDelayed(this, frameIntervalMs)
+        }
+    }
 
     fun startAndGetInputSurface(): Surface {
         val thread = HandlerThread("CapturaGlCompositor").apply { start() }
@@ -95,9 +119,11 @@ class EglFacecamCompositor(
 
                 st.setOnFrameAvailableListener({ tex ->
                     if (!released.get()) {
-                        drawFrame(tex)
+                        onScreenFrameAvailable(tex)
                     }
                 }, handler)
+
+                handler.postDelayed(frameRepeatRunnable, frameIntervalMs)
             } catch (t: Throwable) {
                 initError = t
             } finally {
@@ -133,6 +159,7 @@ class EglFacecamCompositor(
         if (!released.compareAndSet(false, true)) return
         val handler = renderHandler
         if (handler != null) {
+            handler.removeCallbacks(frameRepeatRunnable)
             val latch = CountDownLatch(1)
             handler.post {
                 cleanupGl()
@@ -145,30 +172,41 @@ class EglFacecamCompositor(
         renderHandler = null
     }
 
-    private fun drawFrame(st: SurfaceTexture) {
+    private fun onScreenFrameAvailable(st: SurfaceTexture) {
         if (released.get()) return
         runCatching {
             st.updateTexImage()
-            if (paused) return
+            hasScreenFrame.set(true)
             st.getTransformMatrix(texMatrix)
+            if (paused) return
+            val ptsNs = st.timestamp.takeIf { it > 0L } ?: SystemClock.elapsedRealtimeNanos()
+            renderCurrentScene(presentationTimeNs = ptsNs)
+        }.onFailure { err ->
+            Log.w(TAG, "GL screen frame update error", err)
+        }
+    }
 
+    private fun renderCurrentScene(presentationTimeNs: Long) {
+        if (released.get() || paused) return
+        runCatching {
             GLES20.glViewport(0, 0, outputWidth, outputHeight)
             GLES20.glClearColor(0f, 0f, 0f, 1f)
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
-            // 1. Draw VirtualDisplay OES frame fitted inside encoder viewport
-            drawAspectFittedOes()
+            if (hasScreenFrame.get()) {
+                drawAspectFittedOes()
+            }
 
-            // 2. Composite optional Facecam texture with SDF shape, border, mirror, opacity
             val camBmp = facecamBitmapProvider()
             if (camBmp != null && !camBmp.isRecycled) {
                 drawFacecamOverlay(camBmp, currentFacecamConfig)
             }
 
-            EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, st.timestamp)
+            EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, presentationTimeNs)
             EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+            lastDrawRealtimeNs = SystemClock.elapsedRealtimeNanos()
         }.onFailure { err ->
-            Log.w(TAG, "GL frame draw error", err)
+            Log.w(TAG, "GL scene render error", err)
         }
     }
 
@@ -481,12 +519,10 @@ class EglFacecamCompositor(
             }
 
             void main() {
-                // Flip horizontally if mirror enabled
                 vec2 uv = vTexCoord;
                 if (uMirrored > 0.5) {
                     uv.x = 1.0 - uv.x;
                 }
-                // Center-crop camera texture into quad aspect without stretching
                 vec2 centered = uv - vec2(0.5);
                 if (uSrcAspect > uQuadAspect) {
                     centered.x *= (uQuadAspect / uSrcAspect);

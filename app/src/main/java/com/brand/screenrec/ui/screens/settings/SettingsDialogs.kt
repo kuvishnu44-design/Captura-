@@ -19,13 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,13 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -451,275 +443,6 @@ fun WatermarkStudioDialog(
 }
 
 @Composable
-fun CustomAccentHexDialog(
-    initialPrimaryHex: Long,
-    initialSecondaryHex: Long,
-    onDismiss: () -> Unit,
-    onApply: (Long, Long) -> Unit
-) {
-    val extended = LocalCapturaColors.current
-    val primaryStr = remember(initialPrimaryHex) {
-        String.format("%06X", initialPrimaryHex and 0x00FFFFFFL)
-    }
-    val secondaryStr = remember(initialSecondaryHex) {
-        String.format("%06X", initialSecondaryHex and 0x00FFFFFFL)
-    }
-    var primaryDraft by remember(primaryStr) { mutableStateOf(primaryStr) }
-    var secondaryDraft by remember(secondaryStr) { mutableStateOf(secondaryStr) }
-
-    val parsedPrimary = remember(primaryDraft) {
-        val clean = primaryDraft.trim().removePrefix("#")
-        if (clean.length == 6) clean.toLongOrNull(16)?.let { 0xFF000000L or it } else null
-    }
-    val parsedSecondary = remember(secondaryDraft) {
-        val clean = secondaryDraft.trim().removePrefix("#")
-        if (clean.length == 6) clean.toLongOrNull(16)?.let { 0xFF000000L or it } else null
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = BrandCardShape,
-        containerColor = extended.card,
-        titleContentColor = extended.textPrimary,
-        textContentColor = extended.textSecondary,
-        title = {
-            Text(
-                text = "Custom Dual Gradient",
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val pColor = parsedPrimary?.let { Color(it) } ?: extended.gradientStart
-                val sColor = parsedSecondary?.let { Color(it) } ?: extended.gradientEnd
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp)
-                        .clip(CircleShape)
-                        .background(Brush.horizontalGradient(listOf(pColor, sColor)))
-                        .border(1.dp, extended.cardBorder, CircleShape)
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(parsedPrimary?.let { Color(it) } ?: extended.divider)
-                            .border(1.dp, extended.cardBorder, CircleShape)
-                    )
-                    BrandTextField(
-                        value = primaryDraft,
-                        onValueChange = { input ->
-                            primaryDraft = input.filter { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }.take(6).uppercase()
-                        },
-                        label = "Primary Hex (RRGGBB)",
-                        singleLine = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("custom_primary_hex_input")
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(parsedSecondary?.let { Color(it) } ?: extended.divider)
-                            .border(1.dp, extended.cardBorder, CircleShape)
-                    )
-                    BrandTextField(
-                        value = secondaryDraft,
-                        onValueChange = { input ->
-                            secondaryDraft = input.filter { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }.take(6).uppercase()
-                        },
-                        label = "Secondary Hex (RRGGBB)",
-                        singleLine = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("custom_secondary_hex_input")
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            BrandButton(
-                text = "Apply Gradient",
-                onClick = {
-                    if (parsedPrimary != null && parsedSecondary != null) {
-                        onApply(parsedPrimary, parsedSecondary)
-                        onDismiss()
-                    }
-                },
-                enabled = parsedPrimary != null && parsedSecondary != null,
-                modifier = Modifier.testTag("custom_dual_hex_apply")
-            )
-        },
-        dismissButton = {
-            BrandOutlinedButton(
-                text = "Cancel",
-                onClick = onDismiss
-            )
-        }
-    )
-}
-
-@Composable
-fun BackupRestoreDialog(
-    exportedJson: String,
-    onSaveToFile: () -> Unit,
-    onOpenFromFile: () -> Unit,
-    onShareJson: () -> Unit,
-    onRestoreJson: (String, (Boolean, String) -> Unit) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val extended = LocalCapturaColors.current
-    val clipboard = LocalClipboardManager.current
-    var importMode by remember { mutableStateOf(false) }
-    var importDraft by remember { mutableStateOf("") }
-    var statusMessage by remember { mutableStateOf<String?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = BrandCardShape,
-        containerColor = extended.card,
-        titleContentColor = extended.textPrimary,
-        textContentColor = extended.textSecondary,
-        title = {
-            Text(
-                text = "Settings JSON Backup",
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    BrandChip(
-                        label = "Export",
-                        selected = !importMode,
-                        onClick = {
-                            importMode = false
-                            statusMessage = null
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    BrandChip(
-                        label = "Restore",
-                        selected = importMode,
-                        onClick = {
-                            importMode = true
-                            statusMessage = null
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                if (!importMode) {
-                    BrandCard(
-                        backgroundColor = extended.surface,
-                        borderColor = extended.cardBorder,
-                        contentPadding = PaddingValues(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 120.dp, max = 180.dp)
-                    ) {
-                        Text(
-                            text = exportedJson,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
-                            color = extended.textPrimary,
-                            modifier = Modifier.verticalScroll(rememberScrollState())
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BrandOutlinedButton(
-                            text = "Copy",
-                            icon = Icons.Outlined.ContentCopy,
-                            onClick = {
-                                clipboard.setText(AnnotatedString(exportedJson))
-                                statusMessage = "JSON copied to clipboard."
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        BrandOutlinedButton(
-                            text = "Share",
-                            icon = Icons.Outlined.Share,
-                            onClick = onShareJson,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    BrandButton(
-                        text = "Save .json File",
-                        icon = Icons.Outlined.FolderOpen,
-                        onClick = onSaveToFile,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    BrandTextField(
-                        value = importDraft,
-                        onValueChange = { importDraft = it },
-                        label = "Paste Captura JSON backup",
-                        singleLine = false,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 112.dp)
-                            .testTag("backup_restore_input")
-                    )
-                    BrandOutlinedButton(
-                        text = "Load .json From Storage",
-                        icon = Icons.Outlined.FolderOpen,
-                        onClick = { onOpenFromFile() },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    BrandButton(
-                        text = "Restore All Settings",
-                        onClick = {
-                            onRestoreJson(importDraft) { ok, msg ->
-                                statusMessage = msg
-                                if (ok) onDismiss()
-                            }
-                        },
-                        enabled = importDraft.isNotBlank(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("backup_restore_apply_button")
-                    )
-                }
-
-                statusMessage?.let { msg ->
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = extended.gradientStart
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            BrandOutlinedButton(
-                text = "Close",
-                onClick = onDismiss
-            )
-        }
-    )
-}
-
-@Composable
 fun ResetAllSettingsDialog(
     onConfirmReset: () -> Unit,
     onDismiss: () -> Unit
@@ -739,7 +462,7 @@ fun ResetAllSettingsDialog(
         },
         text = {
             Text(
-                text = "This restores Video, Audio, Recording, Storage, Appearance, Watermark, Facecam, and Floating HUD preferences back to factory defaults. Your saved clips in Movies/Captura will not be touched.",
+                text = "This restores Video, Audio, Recording, Storage, Watermark, App Icon, Facecam, and Floating HUD preferences back to factory defaults. Your saved clips in Movies/Captura will not be touched.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = extended.textSecondary
             )
@@ -797,8 +520,8 @@ fun AboutDocumentDialog(
             • Microphone & Internal Audio (RECORD_AUDIO): Processed strictly in memory and written only to your local recording file.
             • Optional Facecam (CAMERA): Used only when you enable Facecam; frames are composited locally onto your video and never uploaded or analyzed externally.
 
-            3. Storage & Backups
-            Captura uses Android Scoped Storage (MediaStore) under Movies/Captura and Pictures/Captura without requesting broad storage permissions. Preferences stay inside private DataStore storage; JSON backups are exported only when you initiate a save or share action.
+            3. Storage & Preferences
+            Captura uses Android Scoped Storage (MediaStore) under Movies/Captura and Pictures/Captura without requesting broad storage permissions. All studio preferences stay inside private DataStore storage on your device.
 
             4. Third-Party SDKs
             Captura contains NO advertising SDKs, NO cross-app tracking SDKs, NO user-identifying analytics, and NO cloud accounts. Optional Google Play distribution checks rely solely on standard Google Play services.

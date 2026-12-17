@@ -19,7 +19,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Dual-source PCM audio capture (AudioPlaybackCapture + Mic AudioRecord with optional NoiseSuppressor).
  * Uses AudioPlaybackCaptureConfiguration for USAGE_MEDIA, USAGE_GAME, and USAGE_UNKNOWN with
  * stereo PCM 16-bit at 44100 or 48000 Hz and minBufferSize * 2.
- * Detects 5 seconds of continuous silence on internal audio and supports switching live to Mic mode.
+ * Passes encoded AAC samples to [MediaMuxerCoordinator] (including pre-start buffering) with
+ * frame-count input PTS and zero-offset monotonic output PTS, ignoring BUFFER_FLAG_CODEC_CONFIG and zero-size buffers.
  */
 class AudioCapturePipeline(
     private val mode: AudioSourceMode,
@@ -53,11 +54,24 @@ class AudioCapturePipeline(
     var activeAudioTrackCount: Int = 0
         private set
 
+    @Volatile
+    var primaryCodecName: String = "Disabled"
+        private set
+
+    @Volatile
+    var secondaryCodecName: String? = null
+        private set
+
+    @Volatile
+    var lastAudioError: Throwable? = null
+        private set
+
     @SuppressLint("MissingPermission")
     fun start(mediaProjection: MediaProjection) {
         if (mode == AudioSourceMode.NONE || !hasRecordAudioPermission) {
             Log.i(TAG, "Audio capture skipped (mode=$mode, perm=$hasRecordAudioPermission)")
             activeAudioTrackCount = 0
+            primaryCodecName = if (mode == AudioSourceMode.NONE) "Muted" else "Permission denied"
             muxerCoordinator.markAudioUnavailable()
             return
         }
@@ -89,6 +103,7 @@ class AudioCapturePipeline(
                     .build()
                     .takeIf { it.state == AudioRecord.STATE_INITIALIZED }
             }.onFailure {
+                lastAudioError = it
                 Log.w(TAG, "AudioPlaybackCapture initialization failed", it)
             }.getOrNull()
         }
@@ -100,6 +115,7 @@ class AudioCapturePipeline(
         if (internalRecord == null && micRecord == null) {
             Log.w(TAG, "Neither internal nor mic AudioRecord could be initialized")
             activeAudioTrackCount = 0
+            primaryCodecName = "AudioRecord unavailable"
             muxerCoordinator.markAudioUnavailable()
             return
         }
@@ -109,15 +125,18 @@ class AudioCapturePipeline(
         if (encoder0 == null) {
             releaseRecords()
             activeAudioTrackCount = 0
+            primaryCodecName = "AAC encoder unavailable"
             muxerCoordinator.markAudioUnavailable()
             return
         }
         primaryCodec = encoder0
+        primaryCodecName = runCatching { encoder0.codecInfo.name }.getOrElse { MediaFormat.MIMETYPE_AUDIO_AAC }
 
         if (useDualTracks) {
             val encoder1 = createAacEncoder(languageTag = "mic")
             if (encoder1 != null) {
                 secondaryMicCodec = encoder1
+                secondaryCodecName = runCatching { encoder1.codecInfo.name }.getOrElse { MediaFormat.MIMETYPE_AUDIO_AAC }
                 activeAudioTrackCount = 2
             } else {
                 muxerCoordinator.markAudioTrackUnavailable(1)
@@ -141,7 +160,7 @@ class AudioCapturePipeline(
         Log.i(
             TAG,
             "Audio pipeline started: mode=$mode, rate=$sampleRateHz, tracks=$activeAudioTrackCount, " +
-                "internal=${internalRecord != null}, mic=${micRecord != null}"
+                "codec=$primaryCodecName, internal=${internalRecord != null}, mic=${micRecord != null}"
         )
     }
 
@@ -207,6 +226,7 @@ class AudioCapturePipeline(
                 .build()
                 .takeIf { it.state == AudioRecord.STATE_INITIALIZED }
         }.onFailure {
+            lastAudioError = it
             Log.w(TAG, "Microphone AudioRecord initialization failed", it)
         }.getOrNull()
 
@@ -237,6 +257,7 @@ class AudioCapturePipeline(
                 start()
             }
         }.onFailure {
+            lastAudioError = it
             Log.w(TAG, "AAC MediaCodec setup failed (lang=$languageTag)", it)
         }.getOrNull()
     }
@@ -260,120 +281,126 @@ class AudioCapturePipeline(
             else -> AudioSourceMode.NONE
         }
 
-        while (running.get()) {
-            if (liveSwitchToMicRequested.compareAndSet(true, false) && hasRecordAudioPermission) {
-                if (micRecord == null) {
-                    val channelConfig = AudioFormat.CHANNEL_IN_STEREO
-                    val encoding = AudioFormat.ENCODING_PCM_16BIT
-                    val minBufSize = AudioRecord.getMinBufferSize(sampleRateHz, channelConfig, encoding)
-                        .coerceAtLeast(FRAME_BYTES * 2)
-                    val audioFormat = AudioFormat.Builder()
-                        .setEncoding(encoding)
-                        .setSampleRate(sampleRateHz)
-                        .setChannelMask(channelConfig)
-                        .build()
-                    micRecord = createMicAudioRecord(audioFormat, minBufSize)?.also {
-                        runCatching { it.startRecording() }
+        try {
+            while (running.get()) {
+                if (liveSwitchToMicRequested.compareAndSet(true, false) && hasRecordAudioPermission) {
+                    if (micRecord == null) {
+                        val channelConfig = AudioFormat.CHANNEL_IN_STEREO
+                        val encoding = AudioFormat.ENCODING_PCM_16BIT
+                        val minBufSize = AudioRecord.getMinBufferSize(sampleRateHz, channelConfig, encoding)
+                            .coerceAtLeast(FRAME_BYTES * 2)
+                        val audioFormat = AudioFormat.Builder()
+                            .setEncoding(encoding)
+                            .setSampleRate(sampleRateHz)
+                            .setChannelMask(channelConfig)
+                            .build()
+                        micRecord = createMicAudioRecord(audioFormat, minBufSize)?.also {
+                            runCatching { it.startRecording() }
+                        }
+                    }
+                    if (micRecord != null) {
+                        runCatching {
+                            internalRecord?.stop()
+                            internalRecord?.release()
+                        }
+                        internalRecord = null
+                        mixer.reset()
+                        effectiveMode = AudioSourceMode.MIC_ONLY
+                        Log.i(TAG, "Live switched audio capture to Microphone mode")
                     }
                 }
-                if (micRecord != null) {
-                    runCatching {
-                        internalRecord?.stop()
-                        internalRecord?.release()
+
+                val internalRead = if (effectiveMode == AudioSourceMode.INTERNAL_ONLY || effectiveMode == AudioSourceMode.BOTH) {
+                    (internalRecord?.read(internalBuf, 0, FRAME_BYTES) ?: 0).coerceAtLeast(0)
+                } else 0
+                val micRead = if (effectiveMode == AudioSourceMode.MIC_ONLY || effectiveMode == AudioSourceMode.BOTH) {
+                    (micRecord?.read(micBuf, 0, FRAME_BYTES) ?: 0).coerceAtLeast(0)
+                } else 0
+
+                if (clock.isPaused) {
+                    drainAacEncoder(enc0, info0, trackSlot = 0, endOfStream = false)
+                    if (enc1 != null) {
+                        drainAacEncoder(enc1, info1, trackSlot = 1, endOfStream = false)
                     }
-                    internalRecord = null
-                    mixer.reset()
-                    effectiveMode = AudioSourceMode.MIC_ONLY
-                    Log.i(TAG, "Live switched audio capture to Microphone mode")
-                }
-            }
-
-            val internalRead = if (effectiveMode == AudioSourceMode.INTERNAL_ONLY || effectiveMode == AudioSourceMode.BOTH) {
-                (internalRecord?.read(internalBuf, 0, FRAME_BYTES) ?: 0).coerceAtLeast(0)
-            } else 0
-            val micRead = if (effectiveMode == AudioSourceMode.MIC_ONLY || effectiveMode == AudioSourceMode.BOTH) {
-                (micRecord?.read(micBuf, 0, FRAME_BYTES) ?: 0).coerceAtLeast(0)
-            } else 0
-
-            if (clock.isPaused) {
-                drainAacEncoder(enc0, info0, trackSlot = 0, endOfStream = false)
-                if (enc1 != null) {
-                    drainAacEncoder(enc1, info1, trackSlot = 1, endOfStream = false)
-                }
-                continue
-            }
-
-            if (enc1 != null && effectiveMode == AudioSourceMode.BOTH) {
-                val bytes0 = mixer.mixPcm16(
-                    mode = AudioSourceMode.INTERNAL_ONLY,
-                    internalBytes = internalBuf,
-                    internalSizeBytes = internalRead,
-                    micBytes = micBuf,
-                    micSizeBytes = 0,
-                    internalGain = internalGain,
-                    micGain = 0f,
-                    outputBuffer = scaledInternalBuf,
-                    sampleRateOverrideHz = sampleRateHz
-                )
-                val warning = mixer.isInternalAudioSilentWarning
-                if (warning != lastReportedWarning) {
-                    lastReportedWarning = warning
-                    onSilenceWarningChanged(warning)
+                    continue
                 }
 
-                val bytes1 = scaleSingleChannelBuffer(
-                    input = micBuf,
-                    sizeBytes = micRead,
-                    gain = micGain,
-                    output = scaledMicBuf
-                )
+                if (enc1 != null && effectiveMode == AudioSourceMode.BOTH) {
+                    val bytes0 = mixer.mixPcm16(
+                        mode = AudioSourceMode.INTERNAL_ONLY,
+                        internalBytes = internalBuf,
+                        internalSizeBytes = internalRead,
+                        micBytes = micBuf,
+                        micSizeBytes = 0,
+                        internalGain = internalGain,
+                        micGain = 0f,
+                        outputBuffer = scaledInternalBuf,
+                        sampleRateOverrideHz = sampleRateHz
+                    )
+                    val warning = mixer.isInternalAudioSilentWarning
+                    if (warning != lastReportedWarning) {
+                        lastReportedWarning = warning
+                        onSilenceWarningChanged(warning)
+                    }
 
-                val sampleCount = maxOf(bytes0, bytes1) / (2 * CHANNEL_COUNT)
-                val ptsUs = if (sampleCount > 0) clock.nextAudioPtsUs(sampleCount, sampleRateHz) else null
-                if (ptsUs != null) {
-                    if (bytes0 > 0) queuePcmToEncoder(enc0, scaledInternalBuf, bytes0, ptsUs)
-                    if (bytes1 > 0) queuePcmToEncoder(enc1, scaledMicBuf, bytes1, ptsUs)
-                }
-                drainAacEncoder(enc0, info0, trackSlot = 0, endOfStream = false)
-                drainAacEncoder(enc1, info1, trackSlot = 1, endOfStream = false)
-            } else {
-                val mixedBytes = mixer.mixPcm16(
-                    mode = effectiveMode,
-                    internalBytes = internalBuf,
-                    internalSizeBytes = internalRead,
-                    micBytes = micBuf,
-                    micSizeBytes = micRead,
-                    internalGain = internalGain,
-                    micGain = micGain,
-                    outputBuffer = mixedBuf,
-                    sampleRateOverrideHz = sampleRateHz
-                )
+                    val bytes1 = scaleSingleChannelBuffer(
+                        input = micBuf,
+                        sizeBytes = micRead,
+                        gain = micGain,
+                        output = scaledMicBuf
+                    )
 
-                val warning = mixer.isInternalAudioSilentWarning
-                if (warning != lastReportedWarning) {
-                    lastReportedWarning = warning
-                    onSilenceWarningChanged(warning)
-                }
-
-                if (mixedBytes > 0) {
-                    val sampleCountPerChannel = mixedBytes / (2 * CHANNEL_COUNT)
-                    val ptsUs = clock.nextAudioPtsUs(sampleCountPerChannel, sampleRateHz)
+                    val sampleCount = maxOf(bytes0, bytes1) / (2 * CHANNEL_COUNT)
+                    val ptsUs = if (sampleCount > 0) clock.nextAudioPtsUs(sampleCount, sampleRateHz) else null
                     if (ptsUs != null) {
-                        queuePcmToEncoder(enc0, mixedBuf, mixedBytes, ptsUs)
+                        if (bytes0 > 0) queuePcmToEncoder(enc0, scaledInternalBuf, bytes0, ptsUs)
+                        if (bytes1 > 0) queuePcmToEncoder(enc1, scaledMicBuf, bytes1, ptsUs)
+                    }
+                    drainAacEncoder(enc0, info0, trackSlot = 0, endOfStream = false)
+                    drainAacEncoder(enc1, info1, trackSlot = 1, endOfStream = false)
+                } else {
+                    val mixedBytes = mixer.mixPcm16(
+                        mode = effectiveMode,
+                        internalBytes = internalBuf,
+                        internalSizeBytes = internalRead,
+                        micBytes = micBuf,
+                        micSizeBytes = micRead,
+                        internalGain = internalGain,
+                        micGain = micGain,
+                        outputBuffer = mixedBuf,
+                        sampleRateOverrideHz = sampleRateHz
+                    )
+
+                    val warning = mixer.isInternalAudioSilentWarning
+                    if (warning != lastReportedWarning) {
+                        lastReportedWarning = warning
+                        onSilenceWarningChanged(warning)
+                    }
+
+                    if (mixedBytes > 0) {
+                        val sampleCountPerChannel = mixedBytes / (2 * CHANNEL_COUNT)
+                        val ptsUs = clock.nextAudioPtsUs(sampleCountPerChannel, sampleRateHz)
+                        if (ptsUs != null) {
+                            queuePcmToEncoder(enc0, mixedBuf, mixedBytes, ptsUs)
+                        }
+                    }
+                    drainAacEncoder(enc0, info0, trackSlot = 0, endOfStream = false)
+                    if (enc1 != null) {
+                        drainAacEncoder(enc1, info1, trackSlot = 1, endOfStream = false)
                     }
                 }
-                drainAacEncoder(enc0, info0, trackSlot = 0, endOfStream = false)
-                if (enc1 != null) {
-                    drainAacEncoder(enc1, info1, trackSlot = 1, endOfStream = false)
-                }
             }
-        }
 
-        queueEos(enc0)
-        drainAacEncoder(enc0, info0, trackSlot = 0, endOfStream = true)
-        if (enc1 != null) {
-            queueEos(enc1)
-            drainAacEncoder(enc1, info1, trackSlot = 1, endOfStream = true)
+            queueEos(enc0)
+            drainAacEncoder(enc0, info0, trackSlot = 0, endOfStream = true)
+            if (enc1 != null) {
+                queueEos(enc1)
+                drainAacEncoder(enc1, info1, trackSlot = 1, endOfStream = true)
+            }
+        } catch (t: Throwable) {
+            lastAudioError = t
+            Log.e(TAG, "Audio capture/encode loop failed", t)
+            muxerCoordinator.markAudioUnavailable()
         }
     }
 
@@ -435,6 +462,9 @@ class AudioCapturePipeline(
         while (true) {
             if (endOfStream && System.nanoTime() > deadlineNs) {
                 Log.w(TAG, "Audio trackSlot=$trackSlot EOS drain deadline reached")
+                if (!formatAdded && !muxerCoordinator.isStarted) {
+                    muxerCoordinator.markAudioTrackUnavailable(trackSlot)
+                }
                 break
             }
             val outIndex = encoder.dequeueOutputBuffer(bufferInfo, if (endOfStream) 10_000L else 0L)
@@ -443,13 +473,17 @@ class AudioCapturePipeline(
                     if (!endOfStream) break
                 }
                 outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    formatAdded = true
-                    muxerCoordinator.addAudioTrack(encoder.outputFormat, trackSlot = trackSlot)
+                    val registeredIdx = muxerCoordinator.addAudioTrack(encoder.outputFormat, trackSlot = trackSlot)
+                    formatAdded = registeredIdx >= 0
                 }
                 outIndex >= 0 -> {
                     val outBuf = encoder.getOutputBuffer(outIndex)
                     val isConfig = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
-                    if (outBuf != null && !isConfig && bufferInfo.size > 0 && muxerCoordinator.isStarted) {
+                    if (outBuf != null && !isConfig && bufferInfo.size > 0) {
+                        bufferInfo.presentationTimeUs = clock.mapAudioOutputPtsUs(
+                            trackSlot = trackSlot,
+                            rawCodecPtsUs = bufferInfo.presentationTimeUs
+                        )
                         outBuf.position(bufferInfo.offset)
                         outBuf.limit(bufferInfo.offset + bufferInfo.size)
                         muxerCoordinator.writeAudioSample(outBuf, bufferInfo, trackSlot = trackSlot)

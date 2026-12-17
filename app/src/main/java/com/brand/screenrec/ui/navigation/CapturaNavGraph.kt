@@ -28,10 +28,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.brand.screenrec.core.permissions.PermissionState
-import com.brand.screenrec.settings.AccentPreset
-import com.brand.screenrec.settings.FontChoice
-import com.brand.screenrec.settings.ThemeConfig
-import com.brand.screenrec.settings.ThemeMode
 import com.brand.screenrec.ui.screens.editor.EditorScreen
 import com.brand.screenrec.ui.screens.export.ExportScreen
 import com.brand.screenrec.ui.screens.facecam.FacecamSetupScreen
@@ -49,15 +45,11 @@ import com.brand.screenrec.ui.theme.LocalCapturaColors
 
 @Composable
 fun CapturaNavGraph(
-    themeConfig: ThemeConfig,
     onboardingDone: Boolean?,
     permissionsSetupDone: Boolean?,
     permissionState: PermissionState,
     openOverlaySettingsRequest: Boolean = false,
     onConsumedOpenOverlaySettings: () -> Unit = {},
-    onThemeModeSelected: (ThemeMode) -> Unit,
-    onAccentPresetSelected: (AccentPreset) -> Unit,
-    onFontChoiceSelected: (FontChoice) -> Unit,
     onCompleteOnboarding: () -> Unit
 ) {
     val navController = rememberNavController()

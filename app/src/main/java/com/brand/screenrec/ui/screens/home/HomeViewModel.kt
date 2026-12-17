@@ -44,12 +44,12 @@ data class HomeUiState(
         width = 1080,
         height = 1920,
         fps = 60,
-        bitrateMbps = 20f,
+        bitrateMbps = 16f,
         bitrateMode = BitrateMode.VBR,
         codec = VideoCodec.H264,
         codecFallbackActive = false,
         orientation = RecordingOrientation.ORIGINAL,
-        estimatedMbPerMinute = 151.4f,
+        estimatedMbPerMinute = 121.4f,
         displayRefreshNote = null
     ),
     val permissionState: PermissionState = PermissionState(),
@@ -67,11 +67,11 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val candidatePresets = listOf(
-        QuickQualityPreset("720p30", "Battery Saver", ResolutionTier.HD_720, 30, 8f, VideoCodec.H264),
-        QuickQualityPreset("720p60", "HD 60 FPS", ResolutionTier.HD_720, 60, 12f, VideoCodec.H264),
-        QuickQualityPreset("1080p60", "Balanced Pro", ResolutionTier.FHD_1080, 60, 20f, VideoCodec.H264),
-        QuickQualityPreset("1440p90", "Smooth QHD", ResolutionTier.QHD_1440, 90, 36f, VideoCodec.H265),
-        QuickQualityPreset("4k120", "Ultra 4K", ResolutionTier.UHD_4K, 120, 60f, VideoCodec.H265)
+        QuickQualityPreset("720p30", "Battery Saver", ResolutionTier.HD_720, 30, 5f, VideoCodec.H264),
+        QuickQualityPreset("720p60", "HD 60 FPS", ResolutionTier.HD_720, 60, 5f, VideoCodec.H264),
+        QuickQualityPreset("1080p60", "Balanced Pro", ResolutionTier.FHD_1080, 60, 16f, VideoCodec.H264),
+        QuickQualityPreset("1440p90", "Smooth QHD", ResolutionTier.QHD_1440, 90, 25f, VideoCodec.H265),
+        QuickQualityPreset("4k120", "Ultra 4K", ResolutionTier.UHD_4K, 120, 50f, VideoCodec.H265)
     )
 
     val uiState: StateFlow<HomeUiState> = combine(
@@ -143,6 +143,10 @@ class HomeViewModel @Inject constructor(
 
     fun setBitrateMbps(mbps: Float) {
         viewModelScope.launch { settingsRepository.setBitrateMbps(mbps) }
+    }
+
+    fun useAutoBitrate() {
+        viewModelScope.launch { settingsRepository.useAutoBitrate() }
     }
 
     fun setBitrateMode(mode: BitrateMode) {

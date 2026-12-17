@@ -14,7 +14,6 @@ import com.brand.screenrec.overlay.model.OverlayIconStyle
 import com.brand.screenrec.overlay.model.OverlayTimerStyle
 import com.brand.screenrec.overlay.service.FloatingOverlayService
 import com.brand.screenrec.settings.SettingsRepository
-import com.brand.screenrec.settings.ThemeConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +27,6 @@ import javax.inject.Inject
 
 data class OverlaySettingsUiState(
     val config: OverlayConfig = OverlayConfig(),
-    val themeConfig: ThemeConfig = ThemeConfig(),
     val overlayFeatureSupported: Boolean = true,
     val hasOverlayPermission: Boolean = false,
     val isNoOverlayMode: Boolean = true,
@@ -46,15 +44,13 @@ class OverlaySettingsViewModel @Inject constructor(
 
     val uiState: StateFlow<OverlaySettingsUiState> = combine(
         settingsRepository.overlayConfig,
-        settingsRepository.themeConfig,
         permissionManager.permissionState,
         pendingEnable
-    ) { config, theme, permState, pending ->
+    ) { config, permState, pending ->
         val supported = permState.overlayFeatureSupported
         val granted = supported && permState.systemAlertWindow == PermissionGrantStatus.Granted
         OverlaySettingsUiState(
             config = config,
-            themeConfig = theme,
             overlayFeatureSupported = supported,
             hasOverlayPermission = granted,
             isNoOverlayMode = permState.isNoOverlayMode,

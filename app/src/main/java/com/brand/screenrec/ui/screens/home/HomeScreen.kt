@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.HighQuality
@@ -55,15 +56,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -268,6 +274,17 @@ fun HomeScreen(
                 }
 
                 if (recState is RecorderState.Error) {
+                    val clipboardManager = LocalClipboardManager.current
+                    var diagnosticCopied by remember(recState) { mutableStateOf(false) }
+                    val fallbackLog = remember(recState, uiState.effectiveSummary, settings) {
+                        recState.diagnosticLog ?: buildString {
+                            appendLine("=== Captura Recording Diagnostic Log ===")
+                            appendLine("Error: ${recState.message}")
+                            appendLine("Codec: ${uiState.effectiveSummary.codec.label}")
+                            appendLine("Format: ${settings.container.label} ${uiState.effectiveSummary.compactLabel}")
+                            appendLine("Audio: ${settings.audioSourceMode.label} (${settings.audioSampleRateHz} Hz)")
+                        }.trim()
+                    }
                     BrandCard(
                         borderColor = extended.recordRed,
                         modifier = Modifier
@@ -292,7 +309,8 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 BrandOutlinedButton(
                                     text = "Dismiss",
-                                    onClick = viewModel::clearError
+                                    onClick = viewModel::clearError,
+                                    modifier = Modifier.testTag("home_error_dismiss_button")
                                 )
                             }
                             recState.preservedRawFilePath?.let { rawPath ->
@@ -303,6 +321,17 @@ fun HomeScreen(
                                     modifier = Modifier.testTag("home_error_raw_path")
                                 )
                             }
+                            BrandOutlinedButton(
+                                text = if (diagnosticCopied) "Diagnostic log copied" else "Copy diagnostic log",
+                                icon = Icons.Outlined.ContentCopy,
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(fallbackLog))
+                                    diagnosticCopied = true
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("copy_diagnostic_log_button")
+                            )
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
@@ -595,6 +624,7 @@ fun HomeScreen(
                         onCustomResolutionApplied = viewModel::setCustomResolution,
                         onFpsSelected = viewModel::setTargetFps,
                         onBitrateChange = viewModel::setBitrateMbps,
+                        onAutoBitrateClicked = viewModel::useAutoBitrate,
                         onBitrateModeSelected = viewModel::setBitrateMode,
                         onOrientationSelected = viewModel::setOrientation,
                         onCodecSelected = viewModel::setVideoCodec

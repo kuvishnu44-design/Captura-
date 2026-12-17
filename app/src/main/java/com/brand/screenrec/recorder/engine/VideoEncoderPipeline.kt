@@ -19,9 +19,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Hardware Surface-input MediaCodec video encoder pipeline wired to a [VirtualDisplay].
- * Enforces constant frame rate, KEY_I_FRAME_INTERVAL (default 1s), H.264 default with
- * automatic H.265 -> H.264 fallback, gapless pause/resume, mid-recording rotation tracking,
- * and GL Facecam compositing via [EglFacecamCompositor].
+ * Enforces constant frame rate, KEY_REPEAT_PREVIOUS_FRAME_AFTER for static screens,
+ * KEY_I_FRAME_INTERVAL = 1, KEY_BITRATE_MODE = VBR (default), COLOR_FormatSurface,
+ * pre-start sample buffering via [MediaMuxerCoordinator], and rich zero-frame diagnostics.
  */
 class VideoEncoderPipeline(
     private val config: ResolvedVideoConfig,
@@ -45,6 +45,25 @@ class VideoEncoderPipeline(
     var activeCodec: VideoCodec = config.codec
         private set
 
+    var videoCodecName: String = config.codec.mimeType
+        private set
+
+    @Volatile
+    var virtualDisplayCreated: Boolean = false
+        private set
+
+    @Volatile
+    var videoFormatChanged: Boolean = false
+        private set
+
+    @Volatile
+    var rawEncoderSamplesSeen: Long = 0L
+        private set
+
+    @Volatile
+    var lastPipelineError: Throwable? = null
+        private set
+
     fun start(mediaProjection: MediaProjection) {
         val encoder = createAndConfigureEncoder()
         codec = encoder
@@ -61,6 +80,7 @@ class VideoEncoderPipeline(
                     outputWidth = config.width,
                     outputHeight = config.height,
                     initialFacecamConfig = fc,
+                    targetFps = config.fps,
                     facecamBitmapProvider = provider
                 )
                 eglCompositor = compositor
@@ -74,7 +94,7 @@ class VideoEncoderPipeline(
         }
         displayInputSurface = targetSurface
 
-        virtualDisplay = mediaProjection.createVirtualDisplay(
+        val createdDisplay = mediaProjection.createVirtualDisplay(
             "CapturaVirtualDisplay",
             config.width,
             config.height,
@@ -84,6 +104,8 @@ class VideoEncoderPipeline(
             null,
             null
         )
+        virtualDisplay = createdDisplay
+        virtualDisplayCreated = createdDisplay != null
 
         eosSignaled.set(false)
         running.set(true)
@@ -93,10 +115,10 @@ class VideoEncoderPipeline(
         }
         Log.i(
             TAG,
-            "Video pipeline started: ${activeCodec.label} ${config.width}x${config.height} " +
+            "Video pipeline started: codec=$videoCodecName (${activeCodec.label}) ${config.width}x${config.height} " +
                 "@${config.fps}fps iFrame=${config.keyframeIntervalSec.coerceAtLeast(1)}s " +
                 "(${config.bitrateBps / 1_000_000}Mbps ${config.bitrateMode.label}, " +
-                "facecamComposited=${eglCompositor != null})"
+                "virtualDisplayCreated=$virtualDisplayCreated, facecamComposited=${eglCompositor != null})"
         )
     }
 
@@ -198,6 +220,7 @@ class VideoEncoderPipeline(
         }
 
         val iFrameSec = config.keyframeIntervalSec.coerceAtLeast(1)
+        val repeatAfterUs = (1_000_000L / config.fps.coerceAtLeast(15)).coerceAtLeast(1_000L)
         var lastError: Throwable? = null
         for (candidate in candidates) {
             try {
@@ -213,9 +236,8 @@ class VideoEncoderPipeline(
                     setInteger(MediaFormat.KEY_BIT_RATE, config.bitrateBps)
                     setInteger(MediaFormat.KEY_FRAME_RATE, config.fps)
                     setInteger(MediaFormat.KEY_CAPTURE_RATE, config.fps)
-                    // Enforce KEY_I_FRAME_INTERVAL (default 1s) and constant repeat interval for clean seek/keyframes
                     setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, iFrameSec)
-                    setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 1_000_000L / config.fps.coerceAtLeast(15))
+                    setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, repeatAfterUs)
                     val modeInt = if (config.bitrateMode == BitrateMode.CBR) {
                         MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
                     } else {
@@ -227,12 +249,14 @@ class VideoEncoderPipeline(
                 val encoder = MediaCodec.createEncoderByType(candidate.mimeType)
                 encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 activeCodec = candidate
+                videoCodecName = runCatching { encoder.codecInfo.name }.getOrElse { candidate.mimeType }
                 return encoder
             } catch (t: Throwable) {
                 Log.w(TAG, "Encoder setup failed for ${candidate.label}, trying fallback if available", t)
                 lastError = t
             }
         }
+        lastPipelineError = lastError
         throw lastError ?: IllegalStateException("No compatible hardware video encoder found.")
     }
 
@@ -255,22 +279,25 @@ class VideoEncoderPipeline(
 
                 val outputIndex = encoder.dequeueOutputBuffer(bufferInfo, DRAIN_TIMEOUT_US)
                 when {
-                    outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                    outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                        muxerCoordinator.checkAudioTimeout()
+                    }
                     outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        videoFormatChanged = true
                         muxerCoordinator.addVideoTrack(encoder.outputFormat)
                     }
                     outputIndex >= 0 -> {
+                        muxerCoordinator.checkAudioTimeout()
                         val outputBuffer = encoder.getOutputBuffer(outputIndex)
-                        if (outputBuffer != null && muxerCoordinator.isStarted) {
-                            val isConfig = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
-                            if (!isConfig && bufferInfo.size > 0) {
-                                val mappedPts = clock.mapVideoPtsUs(bufferInfo.presentationTimeUs)
-                                if (mappedPts != null) {
-                                    bufferInfo.presentationTimeUs = mappedPts
-                                    outputBuffer.position(bufferInfo.offset)
-                                    outputBuffer.limit(bufferInfo.offset + bufferInfo.size)
-                                    muxerCoordinator.writeVideoSample(outputBuffer, bufferInfo)
-                                }
+                        val isConfig = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
+                        if (outputBuffer != null && !isConfig && bufferInfo.size > 0) {
+                            rawEncoderSamplesSeen++
+                            val mappedPts = clock.mapVideoPtsUs(bufferInfo.presentationTimeUs)
+                            if (mappedPts != null) {
+                                bufferInfo.presentationTimeUs = mappedPts
+                                outputBuffer.position(bufferInfo.offset)
+                                outputBuffer.limit(bufferInfo.offset + bufferInfo.size)
+                                muxerCoordinator.writeVideoSample(outputBuffer, bufferInfo)
                             }
                         }
                         encoder.releaseOutputBuffer(outputIndex, false)
@@ -286,6 +313,7 @@ class VideoEncoderPipeline(
                 Log.w(TAG, "Video drain loop exited before EOS (samples=${muxerCoordinator.totalVideoSamples})")
             }
         } catch (t: Throwable) {
+            lastPipelineError = t
             if (running.get() && !eosSignaled.get()) {
                 Log.e(TAG, "Video drain loop error", t)
                 onPipelineError(t)

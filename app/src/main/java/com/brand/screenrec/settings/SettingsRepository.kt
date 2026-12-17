@@ -1,6 +1,6 @@
 package com.brand.screenrec.settings
 
-import androidx.compose.ui.graphics.Color
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -21,58 +21,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
-
-enum class ThemeMode(val label: String) {
-    SYSTEM("System"),
-    AMOLED_BLACK("AMOLED"),
-    DARK("Obsidian"),
-    LIGHT("Light")
-}
-
-enum class AccentPreset(
-    val label: String,
-    val colorHex: Long,
-    val secondaryHex: Long,
-    val prefersAmoled: Boolean = false
-) {
-    NEON_CYBER("Neon Cyber", 0xFF00E5FF, 0xFF7C4DFF),
-    TOXIC_GREEN("Toxic Green", 0xFF39FF14, 0xFF00E5A3),
-    CRIMSON_PULSE("Crimson Pulse", 0xFFFF2A55, 0xFFFF7A00),
-    SUNSET_GRADIENT("Sunset Gradient", 0xFFFF6B35, 0xFFFF2E93),
-    ICE_BLUE("Ice Blue", 0xFF38BDF8, 0xFF818CF8),
-    PURPLE_HAZE("Purple Haze", 0xFFA855F7, 0xFFEC4899),
-    GOLD_ELITE("Gold Elite", 0xFFFFC300, 0xFFFF7700),
-    STEALTH_AMOLED("Stealth AMOLED", 0xFF22D3EE, 0xFF64748B, prefersAmoled = true),
-    CUSTOM("Custom Dual", 0xFF00E5FF, 0xFF7C4DFF);
-
-    val color: Color get() = Color(colorHex)
-    val secondaryColor: Color get() = Color(secondaryHex)
-
-    companion object {
-        fun fromStoredName(raw: String?): AccentPreset {
-            if (raw.isNullOrBlank()) return NEON_CYBER
-            return entries.firstOrNull { it.name == raw } ?: when (raw) {
-                "ELECTRIC_CYAN" -> NEON_CYBER
-                "ACID_LIME" -> TOXIC_GREEN
-                "NEON_CRIMSON", "CRIMSON_ESPORTS" -> CRIMSON_PULSE
-                "CYBER_VIOLET" -> PURPLE_HAZE
-                "SOLAR_AMBER" -> GOLD_ELITE
-                "PLASMA_BLUE" -> ICE_BLUE
-                else -> NEON_CYBER
-            }
-        }
-    }
-}
-
-enum class FontChoice(val label: String) {
-    SORA("Sora Studio"),
-    PLUS_JAKARTA_SANS("Jakarta Clean"),
-    SPACE_GROTESK("Space Grotesk"),
-    CHAKRA_PETCH("Chakra Petch"),
-    RAJDHANI("Rajdhani"),
-    ORBITRON("Orbitron"),
-    JETBRAINS_MONO("JetBrains Mono")
-}
 
 enum class AppIconOption(
     val id: String,
@@ -183,21 +131,6 @@ data class StorageSettings(
     val autoDeleteDays: Int = 30
 )
 
-data class ThemeConfig(
-    val themeMode: ThemeMode = ThemeMode.DARK,
-    val accentPreset: AccentPreset = AccentPreset.NEON_CYBER,
-    val customAccentHex: Long = AccentPreset.NEON_CYBER.colorHex,
-    val customSecondaryHex: Long = AccentPreset.NEON_CYBER.secondaryHex,
-    val fontChoice: FontChoice = FontChoice.SORA,
-    val appIcon: AppIconOption = AppIconOption.DEFAULT
-) {
-    val activeAccentColor: Color
-        get() = if (accentPreset == AccentPreset.CUSTOM) Color(customAccentHex) else accentPreset.color
-
-    val activeSecondaryColor: Color
-        get() = if (accentPreset == AccentPreset.CUSTOM) Color(customSecondaryHex) else accentPreset.secondaryColor
-}
-
 data class RecordingSettings(
     val codec: VideoCodec = VideoCodec.H264,
     val container: VideoContainer = VideoContainer.MP4,
@@ -205,7 +138,8 @@ data class RecordingSettings(
     val customWidth: Int = 1920,
     val customHeight: Int = 1080,
     val fps: Int = 60,
-    val bitrateMbps: Float = 20f,
+    val bitrateMbps: Float = 16f,
+    val isManualBitrateOverride: Boolean = false,
     val bitrateMode: BitrateMode = BitrateMode.VBR,
     val orientation: RecordingOrientation = RecordingOrientation.ORIGINAL,
     val keyframeIntervalSec: Int = 1,
@@ -238,11 +172,42 @@ data class RecordingSettings(
             val clamped = value.coerceIn(128, 7680)
             return (clamped + (clamped and 1))
         }
+
+        /**
+         * Automatic bitrate defaults by resolution and frame rate:
+         * 720p = 5 Mbps, 1080p = 10 Mbps @ 30fps / 16 Mbps @ 60fps, 1440p = 25 Mbps, 4K = 50 Mbps.
+         */
+        fun recommendedBitrateMbps(
+            resolution: ResolutionTier,
+            fps: Int,
+            customWidth: Int = 1920,
+            customHeight: Int = 1080,
+            nativeWidth: Int = 1080,
+            nativeHeight: Int = 1920
+        ): Float {
+            return when (resolution) {
+                ResolutionTier.SD_480 -> 3f
+                ResolutionTier.HD_720 -> 5f
+                ResolutionTier.FHD_1080 -> if (fps <= 30) 10f else 16f
+                ResolutionTier.QHD_1440 -> 25f
+                ResolutionTier.UHD_4K -> 50f
+                ResolutionTier.CUSTOM -> recommendedBitrateForShortSide(minOf(customWidth, customHeight), fps)
+                ResolutionTier.NATIVE -> recommendedBitrateForShortSide(minOf(nativeWidth, nativeHeight), fps)
+            }
+        }
+
+        private fun recommendedBitrateForShortSide(shortSidePx: Int, fps: Int): Float = when {
+            shortSidePx >= 2000 -> 50f
+            shortSidePx >= 1400 -> 25f
+            shortSidePx >= 1000 -> if (fps <= 30) 10f else 16f
+            shortSidePx >= 700 -> 5f
+            else -> 3f
+        }
     }
 }
 
 data class FullSettingsSnapshot(
-    val themeConfig: ThemeConfig = ThemeConfig(),
+    val appIcon: AppIconOption = AppIconOption.DEFAULT,
     val recordingSettings: RecordingSettings = RecordingSettings(),
     val overlayConfig: OverlayConfig = OverlayConfig(),
     val watermarkConfig: WatermarkConfig = WatermarkConfig(),
@@ -254,11 +219,6 @@ class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>
 ) {
     private object Keys {
-        val THEME_MODE = stringPreferencesKey("theme_mode")
-        val ACCENT_PRESET = stringPreferencesKey("accent_preset")
-        val CUSTOM_ACCENT_HEX = longPreferencesKey("custom_accent_hex")
-        val CUSTOM_SECONDARY_HEX = longPreferencesKey("custom_secondary_hex")
-        val FONT_CHOICE = stringPreferencesKey("font_choice")
         val APP_ICON = stringPreferencesKey("app_icon_option")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val PERMISSIONS_SETUP_DONE = booleanPreferencesKey("permissions_setup_done")
@@ -270,6 +230,7 @@ class SettingsRepository @Inject constructor(
         val CUSTOM_HEIGHT = intPreferencesKey("custom_video_height")
         val TARGET_FPS = intPreferencesKey("target_fps")
         val BITRATE_MBPS = floatPreferencesKey("bitrate_mbps")
+        val MANUAL_BITRATE_OVERRIDE = booleanPreferencesKey("manual_bitrate_override")
         val BITRATE_MODE = stringPreferencesKey("bitrate_mode")
         val ORIENTATION = stringPreferencesKey("recording_orientation")
         val KEYFRAME_INTERVAL = intPreferencesKey("keyframe_interval_sec")
@@ -338,8 +299,6 @@ class SettingsRepository @Inject constructor(
         val OVERLAY_LANDSCAPE_Y = floatPreferencesKey("overlay_landscape_y")
     }
 
-    val themeConfig: Flow<ThemeConfig> = dataStore.data.map { parseThemeConfig(it) }
-
     val recordingSettings: Flow<RecordingSettings> = dataStore.data.map { parseRecordingSettings(it) }
 
     val overlayConfig: Flow<OverlayConfig> = dataStore.data.map { parseOverlayConfig(it) }
@@ -350,7 +309,7 @@ class SettingsRepository @Inject constructor(
 
     val fullSnapshot: Flow<FullSettingsSnapshot> = dataStore.data.map { prefs ->
         FullSettingsSnapshot(
-            themeConfig = parseThemeConfig(prefs),
+            appIcon = parseAppIcon(prefs),
             recordingSettings = parseRecordingSettings(prefs),
             overlayConfig = parseOverlayConfig(prefs),
             watermarkConfig = parseWatermarkConfig(prefs),
@@ -372,43 +331,6 @@ class SettingsRepository @Inject constructor(
 
     suspend fun getFullSnapshotNow(): FullSettingsSnapshot = fullSnapshot.first()
 
-    suspend fun setThemeMode(mode: ThemeMode) {
-        dataStore.edit { it[Keys.THEME_MODE] = mode.name }
-    }
-
-    suspend fun setAccentPreset(preset: AccentPreset) {
-        dataStore.edit {
-            it[Keys.ACCENT_PRESET] = preset.name
-            if (preset != AccentPreset.CUSTOM) {
-                it[Keys.CUSTOM_ACCENT_HEX] = preset.colorHex
-                it[Keys.CUSTOM_SECONDARY_HEX] = preset.secondaryHex
-                if (preset.prefersAmoled) {
-                    it[Keys.THEME_MODE] = ThemeMode.AMOLED_BLACK.name
-                } else if (it[Keys.THEME_MODE] == ThemeMode.AMOLED_BLACK.name) {
-                    it[Keys.THEME_MODE] = ThemeMode.DARK.name
-                }
-            }
-        }
-    }
-
-    suspend fun setCustomAccentHex(colorHex: Long) {
-        dataStore.edit {
-            it[Keys.ACCENT_PRESET] = AccentPreset.CUSTOM.name
-            it[Keys.CUSTOM_ACCENT_HEX] = colorHex
-        }
-    }
-
-    suspend fun setCustomSecondaryHex(colorHex: Long) {
-        dataStore.edit {
-            it[Keys.ACCENT_PRESET] = AccentPreset.CUSTOM.name
-            it[Keys.CUSTOM_SECONDARY_HEX] = colorHex
-        }
-    }
-
-    suspend fun setFontChoice(fontChoice: FontChoice) {
-        dataStore.edit { it[Keys.FONT_CHOICE] = fontChoice.name }
-    }
-
     suspend fun setAppIconOption(iconOption: AppIconOption) {
         dataStore.edit { it[Keys.APP_ICON] = iconOption.name }
     }
@@ -427,16 +349,31 @@ class SettingsRepository @Inject constructor(
         bitrateMbps: Float,
         codec: VideoCodec
     ) {
+        val safeFps = fps.coerceIn(15, 120)
         dataStore.edit {
             it[Keys.RESOLUTION_TIER] = resolution.name
-            it[Keys.TARGET_FPS] = fps.coerceIn(15, 120)
+            it[Keys.TARGET_FPS] = safeFps
             it[Keys.BITRATE_MBPS] = bitrateMbps.coerceIn(1f, 100f)
+            it[Keys.MANUAL_BITRATE_OVERRIDE] = false
             it[Keys.VIDEO_CODEC] = codec.name
         }
     }
 
     suspend fun setResolutionTier(resolution: ResolutionTier) {
-        dataStore.edit { it[Keys.RESOLUTION_TIER] = resolution.name }
+        dataStore.edit {
+            it[Keys.RESOLUTION_TIER] = resolution.name
+            if (it[Keys.MANUAL_BITRATE_OVERRIDE] != true) {
+                val fps = (it[Keys.TARGET_FPS] ?: 60).coerceIn(15, 120)
+                val customW = RecordingSettings.roundToEven(it[Keys.CUSTOM_WIDTH] ?: 1920)
+                val customH = RecordingSettings.roundToEven(it[Keys.CUSTOM_HEIGHT] ?: 1080)
+                it[Keys.BITRATE_MBPS] = RecordingSettings.recommendedBitrateMbps(
+                    resolution = resolution,
+                    fps = fps,
+                    customWidth = customW,
+                    customHeight = customH
+                )
+            }
+        }
     }
 
     suspend fun setCustomResolution(width: Int, height: Int) {
@@ -446,15 +383,61 @@ class SettingsRepository @Inject constructor(
             it[Keys.RESOLUTION_TIER] = ResolutionTier.CUSTOM.name
             it[Keys.CUSTOM_WIDTH] = evenW
             it[Keys.CUSTOM_HEIGHT] = evenH
+            if (it[Keys.MANUAL_BITRATE_OVERRIDE] != true) {
+                val fps = (it[Keys.TARGET_FPS] ?: 60).coerceIn(15, 120)
+                it[Keys.BITRATE_MBPS] = RecordingSettings.recommendedBitrateMbps(
+                    resolution = ResolutionTier.CUSTOM,
+                    fps = fps,
+                    customWidth = evenW,
+                    customHeight = evenH
+                )
+            }
         }
     }
 
     suspend fun setTargetFps(fps: Int) {
-        dataStore.edit { it[Keys.TARGET_FPS] = fps.coerceIn(15, 120) }
+        val safeFps = fps.coerceIn(15, 120)
+        dataStore.edit {
+            it[Keys.TARGET_FPS] = safeFps
+            if (it[Keys.MANUAL_BITRATE_OVERRIDE] != true) {
+                val tier = it[Keys.RESOLUTION_TIER]?.let { name ->
+                    ResolutionTier.entries.firstOrNull { entry -> entry.name == name }
+                } ?: ResolutionTier.FHD_1080
+                val customW = RecordingSettings.roundToEven(it[Keys.CUSTOM_WIDTH] ?: 1920)
+                val customH = RecordingSettings.roundToEven(it[Keys.CUSTOM_HEIGHT] ?: 1080)
+                it[Keys.BITRATE_MBPS] = RecordingSettings.recommendedBitrateMbps(
+                    resolution = tier,
+                    fps = safeFps,
+                    customWidth = customW,
+                    customHeight = customH
+                )
+            }
+        }
     }
 
     suspend fun setBitrateMbps(mbps: Float) {
-        dataStore.edit { it[Keys.BITRATE_MBPS] = mbps.coerceIn(1f, 100f) }
+        dataStore.edit {
+            it[Keys.BITRATE_MBPS] = mbps.coerceIn(1f, 100f)
+            it[Keys.MANUAL_BITRATE_OVERRIDE] = true
+        }
+    }
+
+    suspend fun useAutoBitrate() {
+        dataStore.edit {
+            it[Keys.MANUAL_BITRATE_OVERRIDE] = false
+            val tier = it[Keys.RESOLUTION_TIER]?.let { name ->
+                ResolutionTier.entries.firstOrNull { entry -> entry.name == name }
+            } ?: ResolutionTier.FHD_1080
+            val fps = (it[Keys.TARGET_FPS] ?: 60).coerceIn(15, 120)
+            val customW = RecordingSettings.roundToEven(it[Keys.CUSTOM_WIDTH] ?: 1920)
+            val customH = RecordingSettings.roundToEven(it[Keys.CUSTOM_HEIGHT] ?: 1080)
+            it[Keys.BITRATE_MBPS] = RecordingSettings.recommendedBitrateMbps(
+                resolution = tier,
+                fps = fps,
+                customWidth = customW,
+                customHeight = customH
+            )
+        }
     }
 
     suspend fun setBitrateMode(mode: BitrateMode) {
@@ -615,64 +598,6 @@ class SettingsRepository @Inject constructor(
         saveOverlayConfig(OverlayConfig(enabled = keepEnabled))
     }
 
-    suspend fun restoreFromSnapshot(snapshot: FullSettingsSnapshot) {
-        dataStore.edit { prefs ->
-            prefs[Keys.THEME_MODE] = snapshot.themeConfig.themeMode.name
-            prefs[Keys.ACCENT_PRESET] = snapshot.themeConfig.accentPreset.name
-            prefs[Keys.CUSTOM_ACCENT_HEX] = snapshot.themeConfig.customAccentHex
-            prefs[Keys.CUSTOM_SECONDARY_HEX] = snapshot.themeConfig.customSecondaryHex
-            prefs[Keys.FONT_CHOICE] = snapshot.themeConfig.fontChoice.name
-            prefs[Keys.APP_ICON] = snapshot.themeConfig.appIcon.name
-
-            val rec = snapshot.recordingSettings
-            prefs[Keys.VIDEO_CODEC] = rec.codec.name
-            prefs[Keys.VIDEO_CONTAINER] = rec.container.name
-            prefs[Keys.RESOLUTION_TIER] = rec.resolution.name
-            prefs[Keys.CUSTOM_WIDTH] = RecordingSettings.roundToEven(rec.customWidth)
-            prefs[Keys.CUSTOM_HEIGHT] = RecordingSettings.roundToEven(rec.customHeight)
-            prefs[Keys.TARGET_FPS] = rec.fps.coerceIn(15, 120)
-            prefs[Keys.BITRATE_MBPS] = rec.bitrateMbps.coerceIn(1f, 100f)
-            prefs[Keys.BITRATE_MODE] = rec.bitrateMode.name
-            prefs[Keys.ORIENTATION] = rec.orientation.name
-            prefs[Keys.KEYFRAME_INTERVAL] = rec.keyframeIntervalSec.coerceIn(1, 10)
-            prefs[Keys.AUDIO_SOURCE_MODE] = rec.audioSourceMode.name
-            prefs[Keys.INTERNAL_AUDIO_GAIN] = rec.internalAudioGain.coerceIn(0f, 2f)
-            prefs[Keys.MIC_AUDIO_GAIN] = rec.micAudioGain.coerceIn(0f, 2f)
-            prefs[Keys.NOISE_SUPPRESSION] = rec.noiseSuppression
-            prefs[Keys.AUDIO_SAMPLE_RATE_HZ] = if (rec.audioSampleRateHz == AudioSampleRate.HZ_44100.hz) {
-                AudioSampleRate.HZ_44100.hz
-            } else {
-                AudioSampleRate.HZ_48000.hz
-            }
-            prefs[Keys.COUNTDOWN_SECONDS] = rec.countdownSeconds.coerceIn(0, 10)
-            prefs[Keys.FILENAME_TEMPLATE] = rec.filenameTemplate.ifBlank { FilenameTemplateParser.DEFAULT_TEMPLATE }
-            prefs[Keys.CAPTURE_LABEL] = rec.captureLabel.ifBlank { "Screen" }
-            prefs[Keys.SEPARATE_AUDIO_TRACKS] = rec.separateAudioTracks
-            prefs[Keys.NOTIFICATION_CLOSE_ENABLED] = rec.notificationCloseEnabled
-            prefs[Keys.STANDBY_NOTIFICATION_ENABLED] = rec.standbyNotificationEnabled
-            prefs[Keys.AUTO_STOP_LOW_STORAGE] = rec.autoStopLowStorageEnabled
-            prefs[Keys.LOW_STORAGE_THRESHOLD_MB] = rec.lowStorageThresholdMb.coerceIn(50, 2000)
-            prefs[Keys.PAUSE_ON_INCOMING_CALL] = rec.pauseOnIncomingCall
-            prefs[Keys.FACECAM_ENABLED] = rec.facecamEnabled
-            writeFacecamToMutablePrefs(prefs, rec.facecamConfig.clamped())
-
-            val storage = snapshot.storageSettings
-            prefs[Keys.SAVE_FOLDER] = FilenameTemplateParser.sanitizeSegment(storage.saveFolder, "Captura")
-            prefs[Keys.AUTO_DELETE_ENABLED] = storage.autoDeleteEnabled
-            prefs[Keys.AUTO_DELETE_DAYS] = storage.autoDeleteDays.coerceIn(1, 365)
-
-            val wm = snapshot.watermarkConfig
-            prefs[Keys.WATERMARK_MODE] = wm.mode.name
-            prefs[Keys.WATERMARK_TEXT] = wm.text
-            if (wm.imageUri != null) prefs[Keys.WATERMARK_IMAGE_URI] = wm.imageUri else prefs.remove(Keys.WATERMARK_IMAGE_URI)
-            prefs[Keys.WATERMARK_POSITION] = wm.position.name
-            prefs[Keys.WATERMARK_OPACITY] = wm.opacity.coerceIn(0.1f, 1f)
-            prefs[Keys.WATERMARK_TEXT_SIZE_SP] = wm.textSizeSp.coerceIn(10f, 32f)
-
-            writeOverlayToMutablePrefs(prefs, snapshot.overlayConfig)
-        }
-    }
-
     suspend fun resetAllSettings(preserveOnboarding: Boolean = true) {
         val wasOnboarded = onboardingDone.first()
         val wasPermsDone = permissionsSetupDone.first()
@@ -685,31 +610,10 @@ class SettingsRepository @Inject constructor(
         }
     }
 
-    private fun parseThemeConfig(prefs: Preferences): ThemeConfig {
-        val mode = prefs[Keys.THEME_MODE]?.let { name ->
-            ThemeMode.entries.firstOrNull { it.name == name }
-        } ?: ThemeMode.DARK
-
-        val preset = AccentPreset.fromStoredName(prefs[Keys.ACCENT_PRESET])
-        val customHex = prefs[Keys.CUSTOM_ACCENT_HEX] ?: preset.colorHex
-        val customSecHex = prefs[Keys.CUSTOM_SECONDARY_HEX] ?: preset.secondaryHex
-
-        val font = prefs[Keys.FONT_CHOICE]?.let { name ->
-            FontChoice.entries.firstOrNull { it.name == name }
-        } ?: FontChoice.SORA
-
-        val appIcon = prefs[Keys.APP_ICON]?.let { name ->
+    private fun parseAppIcon(prefs: Preferences): AppIconOption {
+        return prefs[Keys.APP_ICON]?.let { name ->
             AppIconOption.entries.firstOrNull { it.name == name }
         } ?: AppIconOption.DEFAULT
-
-        return ThemeConfig(
-            themeMode = mode,
-            accentPreset = preset,
-            customAccentHex = customHex,
-            customSecondaryHex = customSecHex,
-            fontChoice = font,
-            appIcon = appIcon
-        )
     }
 
     private fun parseFacecamConfig(prefs: Preferences): FacecamConfig {
@@ -756,6 +660,24 @@ class SettingsRepository @Inject constructor(
             rawTemplate.contains("{game}", ignoreCase = true) -> FilenameTemplateParser.DEFAULT_TEMPLATE
             else -> rawTemplate
         }
+        val parsedResolution = prefs[Keys.RESOLUTION_TIER]?.let { name ->
+            ResolutionTier.entries.firstOrNull { it.name == name }
+        } ?: ResolutionTier.FHD_1080
+        val parsedCustomW = RecordingSettings.roundToEven(prefs[Keys.CUSTOM_WIDTH] ?: 1920)
+        val parsedCustomH = RecordingSettings.roundToEven(prefs[Keys.CUSTOM_HEIGHT] ?: 1080)
+        val parsedFps = (prefs[Keys.TARGET_FPS] ?: 60).coerceIn(15, 120)
+        val manualOverride = prefs[Keys.MANUAL_BITRATE_OVERRIDE] ?: false
+        val effectiveBitrate = if (manualOverride) {
+            (prefs[Keys.BITRATE_MBPS] ?: 16f).coerceIn(1f, 100f)
+        } else {
+            RecordingSettings.recommendedBitrateMbps(
+                resolution = parsedResolution,
+                fps = parsedFps,
+                customWidth = parsedCustomW,
+                customHeight = parsedCustomH
+            )
+        }
+
         return RecordingSettings(
             codec = prefs[Keys.VIDEO_CODEC]?.let { name ->
                 VideoCodec.entries.firstOrNull { it.name == name }
@@ -763,13 +685,12 @@ class SettingsRepository @Inject constructor(
             container = prefs[Keys.VIDEO_CONTAINER]?.let { name ->
                 VideoContainer.entries.firstOrNull { it.name == name }
             } ?: VideoContainer.MP4,
-            resolution = prefs[Keys.RESOLUTION_TIER]?.let { name ->
-                ResolutionTier.entries.firstOrNull { it.name == name }
-            } ?: ResolutionTier.FHD_1080,
-            customWidth = RecordingSettings.roundToEven(prefs[Keys.CUSTOM_WIDTH] ?: 1920),
-            customHeight = RecordingSettings.roundToEven(prefs[Keys.CUSTOM_HEIGHT] ?: 1080),
-            fps = (prefs[Keys.TARGET_FPS] ?: 60).coerceIn(15, 120),
-            bitrateMbps = (prefs[Keys.BITRATE_MBPS] ?: 20f).coerceIn(1f, 100f),
+            resolution = parsedResolution,
+            customWidth = parsedCustomW,
+            customHeight = parsedCustomH,
+            fps = parsedFps,
+            bitrateMbps = effectiveBitrate,
+            isManualBitrateOverride = manualOverride,
             bitrateMode = prefs[Keys.BITRATE_MODE]?.let { name ->
                 BitrateMode.entries.firstOrNull { it.name == name }
             } ?: BitrateMode.VBR,

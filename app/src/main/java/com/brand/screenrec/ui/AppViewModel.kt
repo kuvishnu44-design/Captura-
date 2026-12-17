@@ -8,11 +8,7 @@ import com.brand.screenrec.core.permissions.PermissionManager
 import com.brand.screenrec.core.permissions.PermissionState
 import com.brand.screenrec.overlay.service.FloatingOverlayService
 import com.brand.screenrec.recorder.service.ScreenRecordService
-import com.brand.screenrec.settings.AccentPreset
-import com.brand.screenrec.settings.FontChoice
 import com.brand.screenrec.settings.SettingsRepository
-import com.brand.screenrec.settings.ThemeConfig
-import com.brand.screenrec.settings.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,13 +27,6 @@ class AppViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val permissionManager: PermissionManager
 ) : ViewModel() {
-
-    val themeConfig: StateFlow<ThemeConfig> = settingsRepository.themeConfig
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = ThemeConfig()
-        )
 
     val onboardingDone: StateFlow<Boolean?> = settingsRepository.onboardingDone
         .stateIn(
@@ -113,24 +102,6 @@ class AppViewModel @Inject constructor(
                     canDraw && (overlayCfg.enabled || (recSettings.facecamEnabled && hasCamera))
                 )
             }
-        }
-    }
-
-    fun setThemeMode(mode: ThemeMode) {
-        viewModelScope.launch {
-            settingsRepository.setThemeMode(mode)
-        }
-    }
-
-    fun setAccentPreset(preset: AccentPreset) {
-        viewModelScope.launch {
-            settingsRepository.setAccentPreset(preset)
-        }
-    }
-
-    fun setFontChoice(fontChoice: FontChoice) {
-        viewModelScope.launch {
-            settingsRepository.setFontChoice(fontChoice)
         }
     }
 

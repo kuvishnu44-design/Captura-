@@ -25,23 +25,18 @@ class MainActivity : ComponentActivity() {
         handleIntentExtras(intent)
 
         setContent {
-            val themeConfig by appViewModel.themeConfig.collectAsStateWithLifecycle()
             val onboardingDone by appViewModel.onboardingDone.collectAsStateWithLifecycle()
             val permissionsSetupDone by appViewModel.permissionsSetupDone.collectAsStateWithLifecycle()
             val permissionState by appViewModel.permissionState.collectAsStateWithLifecycle()
             val openOverlaySettingsRequest by appViewModel.openOverlaySettingsRequest.collectAsStateWithLifecycle()
 
-            CapturaTheme(themeConfig = themeConfig) {
+            CapturaTheme {
                 CapturaNavGraph(
-                    themeConfig = themeConfig,
                     onboardingDone = onboardingDone,
                     permissionsSetupDone = permissionsSetupDone,
                     permissionState = permissionState,
                     openOverlaySettingsRequest = openOverlaySettingsRequest,
                     onConsumedOpenOverlaySettings = appViewModel::consumeOpenOverlaySettings,
-                    onThemeModeSelected = appViewModel::setThemeMode,
-                    onAccentPresetSelected = appViewModel::setAccentPreset,
-                    onFontChoiceSelected = appViewModel::setFontChoice,
                     onCompleteOnboarding = appViewModel::completeOnboarding
                 )
             }

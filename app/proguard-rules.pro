@@ -20,7 +20,7 @@
 -keep class dagger.hilt.** { *; }
 -keep class javax.inject.** { *; }
 
-# Kotlinx Serialization DTOs (SettingsBackupCodec + Navigation routes)
+# Kotlinx Serialization DTOs (Navigation routes)
 -keepattributes *Annotation*,InnerClasses
 -dontnote kotlinx.serialization.SerializationKt
 -keep,includedescriptorclasses class com.brand.screenrec.settings.**$$serializer { *; }

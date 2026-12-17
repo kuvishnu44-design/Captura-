@@ -204,6 +204,7 @@ internal fun VideoSettingsSection(
     onCustomResolutionApplied: (Int, Int) -> Unit,
     onFpsSelected: (Int) -> Unit,
     onBitrateChange: (Float) -> Unit,
+    onAutoBitrateClicked: () -> Unit,
     onBitrateModeSelected: (BitrateMode) -> Unit,
     onCodecSelected: (VideoCodec) -> Unit,
     onContainerSelected: (VideoContainer) -> Unit,
@@ -241,6 +242,7 @@ internal fun VideoSettingsSection(
                 onCustomResolutionApplied = onCustomResolutionApplied,
                 onFpsSelected = onFpsSelected,
                 onBitrateChange = onBitrateChange,
+                onAutoBitrateClicked = onAutoBitrateClicked,
                 onBitrateModeSelected = onBitrateModeSelected,
                 onOrientationSelected = onOrientationSelected,
                 onCodecSelected = onCodecSelected

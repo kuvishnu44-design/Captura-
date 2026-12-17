@@ -28,7 +28,8 @@ sealed interface RecorderState {
     data class Error(
         val message: String,
         val recoverable: Boolean = true,
-        val preservedRawFilePath: String? = null
+        val preservedRawFilePath: String? = null,
+        val diagnosticLog: String? = null
     ) : RecorderState
 }
 

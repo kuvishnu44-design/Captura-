@@ -38,10 +38,12 @@ import com.brand.screenrec.recorder.capabilities.ResolvedVideoConfig
 import com.brand.screenrec.recorder.controller.DefaultRecorderController
 import com.brand.screenrec.recorder.controller.RecorderState
 import com.brand.screenrec.recorder.engine.AudioCapturePipeline
+import com.brand.screenrec.recorder.engine.CaptureDiagnosticSnapshot
 import com.brand.screenrec.recorder.engine.FacecamLiveFrameBridge
 import com.brand.screenrec.recorder.engine.FacecamOffscreenSource
 import com.brand.screenrec.recorder.engine.MediaMuxerCoordinator
 import com.brand.screenrec.recorder.engine.MonotonicTimestampClock
+import com.brand.screenrec.recorder.engine.RecordingDiagnostics
 import com.brand.screenrec.recorder.engine.ShakeDetector
 import com.brand.screenrec.recorder.engine.VideoEncoderPipeline
 import com.brand.screenrec.recorder.storage.RecordingStorageManager
@@ -99,6 +101,8 @@ class ScreenRecordService : Service() {
     private var pausedByIncomingCall = false
     private var resolvedConfig: ResolvedVideoConfig? = null
     private var internalAudioSilentWarning = false
+    private var projectionStoppedEarly = false
+    private var lastStageException: Throwable? = null
 
     private var tickerJob: Job? = null
     private var facecamConfigObserverJob: Job? = null
@@ -245,7 +249,12 @@ class ScreenRecordService : Service() {
             )
         } catch (t: Throwable) {
             Log.e(TAG, "Stage 1 startForeground() failed (fgsType=$fgsType)", t)
-            failAndStop("Foreground service failed: ${t.localizedMessage ?: t.javaClass.simpleName}")
+            lastStageException = t
+            failAndStop(
+                message = "Foreground service failed: ${t.localizedMessage ?: t.javaClass.simpleName}",
+                stage = "startForeground",
+                throwable = t
+            )
             return
         }
 
@@ -257,18 +266,26 @@ class ScreenRecordService : Service() {
                 ?: throw IllegalStateException("Screen capture token expired. Please tap Record to grant consent again.")
         } catch (t: Throwable) {
             Log.e(TAG, "Stage 2 getMediaProjection() failed", t)
-            failAndStop(t.localizedMessage ?: "Unable to obtain MediaProjection.")
+            lastStageException = t
+            failAndStop(
+                message = t.localizedMessage ?: "Unable to obtain MediaProjection.",
+                stage = "getMediaProjection",
+                throwable = t
+            )
             return
         }
 
         isStopping.set(false)
         isSessionActive = true
+        projectionStoppedEarly = false
+        lastStageException = null
         mediaProjection = projection
 
         // Stage 3: Register MediaProjection.Callback BEFORE createVirtualDisplay()
         val callback = object : MediaProjection.Callback() {
             override fun onStop() {
                 Log.w(TAG, "MediaProjection.Callback.onStop triggered by system")
+                projectionStoppedEarly = true
                 stopCaptureAndSave(
                     reason = "System ended screen capture — partial recording saved",
                     closeAfterStop = false
@@ -280,8 +297,13 @@ class ScreenRecordService : Service() {
             projection.registerCallback(callback, mainHandler)
         } catch (t: Throwable) {
             Log.e(TAG, "Stage 3 registerCallback() failed", t)
+            lastStageException = t
             releaseSessionResources()
-            failAndStop("Failed to register projection callback: ${t.localizedMessage ?: t.javaClass.simpleName}")
+            failAndStop(
+                message = "Failed to register projection callback: ${t.localizedMessage ?: t.javaClass.simpleName}",
+                stage = "registerCallback",
+                throwable = t
+            )
             return
         }
 
@@ -353,6 +375,7 @@ class ScreenRecordService : Service() {
                     facecamConfig = if (recordingFacecam != null) settings.facecamConfig else null,
                     facecamBitmapProvider = recordingFacecam?.let { src -> { src.latestBitmap } },
                     onPipelineError = { err ->
+                        lastStageException = err
                         stopCaptureAndSave(
                             reason = "Encoder error (${err.localizedMessage ?: "error"}) — partial recording saved",
                             closeAfterStop = false
@@ -408,11 +431,26 @@ class ScreenRecordService : Service() {
                 Log.i(TAG, "Capture session live for '${settings.captureLabel}'")
             } catch (t: Throwable) {
                 Log.e(TAG, "Stage 4 capture pipeline initialization failed", t)
+                lastStageException = t
                 val preservedPath = tempFile?.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+                val diag = buildSessionDiagnosticLog(
+                    stage = "pipelineStart",
+                    errorSummary = t.localizedMessage ?: t.javaClass.simpleName,
+                    config = resolvedConfig,
+                    settings = activeSettings,
+                    vPipeline = videoPipeline,
+                    aPipeline = audioPipeline,
+                    muxer = muxerCoordinator,
+                    muxerResult = null,
+                    throwable = t
+                )
                 releaseSessionResources()
                 failAndStop(
                     message = t.localizedMessage ?: "Failed to initialize recording pipeline.",
-                    preservedRawFilePath = preservedPath
+                    preservedRawFilePath = preservedPath,
+                    stage = "pipelineStart",
+                    throwable = t,
+                    prebuiltDiagnosticLog = diag
                 )
             }
         }
@@ -676,23 +714,53 @@ class ScreenRecordService : Service() {
             if (muxerResult.error != null && !muxerResult.hasFrames) {
                 val realReason = muxerResult.error?.localizedMessage ?: "Muxer failed before finalizing frames"
                 Log.e(TAG, "Stop aborted: muxer error ($realReason)")
+                val diag = buildSessionDiagnosticLog(
+                    stage = "muxerStop",
+                    errorSummary = realReason,
+                    config = config,
+                    settings = settings,
+                    vPipeline = vPipeline,
+                    aPipeline = aPipeline,
+                    muxer = muxer,
+                    muxerResult = muxerResult,
+                    throwable = muxerResult.error ?: vPipeline?.lastPipelineError ?: lastStageException
+                )
                 controller.updateState(
                     RecorderState.Error(
                         message = "Could not save recording: $realReason",
-                        preservedRawFilePath = captureFile?.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+                        preservedRawFilePath = captureFile?.takeIf { it.exists() && it.length() > 0L }?.absolutePath,
+                        diagnosticLog = diag
                     )
                 )
                 return
             }
 
             if (muxerResult.videoSampleCount <= 0L || !muxerResult.wasStarted || captureFile == null || fileLength <= 0L) {
-                val message = reason?.let {
-                    "$it (no video frames captured)"
-                } ?: "Recording stopped with zero captured frames. Check screen capture permissions and try again."
+                val exactZeroReason = RecordingDiagnostics.determineZeroFrameReason(
+                    virtualDisplayCreated = vPipeline?.virtualDisplayCreated ?: false,
+                    projectionStoppedEarly = projectionStoppedEarly,
+                    videoFormatChanged = vPipeline?.videoFormatChanged ?: false,
+                    rawEncoderSamplesSeen = vPipeline?.rawEncoderSamplesSeen ?: 0L,
+                    videoCodecName = vPipeline?.videoCodecName ?: activeCodec.label,
+                    muxerError = muxerResult.error,
+                    pipelineError = vPipeline?.lastPipelineError ?: lastStageException
+                )
+                val diag = buildSessionDiagnosticLog(
+                    stage = "zeroFramesWritten",
+                    errorSummary = exactZeroReason,
+                    config = config,
+                    settings = settings,
+                    vPipeline = vPipeline,
+                    aPipeline = aPipeline,
+                    muxer = muxer,
+                    muxerResult = muxerResult,
+                    throwable = vPipeline?.lastPipelineError ?: muxerResult.error ?: lastStageException ?: aPipeline?.lastAudioError
+                )
                 controller.updateState(
                     RecorderState.Error(
-                        message = message,
-                        preservedRawFilePath = captureFile?.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+                        message = exactZeroReason,
+                        preservedRawFilePath = captureFile?.takeIf { it.exists() && it.length() > 0L }?.absolutePath,
+                        diagnosticLog = diag
                     )
                 )
                 return
@@ -727,22 +795,46 @@ class ScreenRecordService : Service() {
             }.onFailure { err ->
                 val realReason = err.localizedMessage ?: err.javaClass.simpleName
                 Log.e(TAG, "Save/validation failed (raw file preserved at ${captureFile.absolutePath}): $realReason", err)
+                val diag = buildSessionDiagnosticLog(
+                    stage = "mediaValidationAndSave",
+                    errorSummary = realReason,
+                    config = config,
+                    settings = settings,
+                    vPipeline = vPipeline,
+                    aPipeline = aPipeline,
+                    muxer = muxer,
+                    muxerResult = muxerResult,
+                    throwable = err
+                )
                 // Keep raw temp file intact per requirement
                 controller.updateState(
                     RecorderState.Error(
                         message = "Recording validation failed (raw file preserved): $realReason",
-                        preservedRawFilePath = captureFile.takeIf { it.exists() }?.absolutePath
+                        preservedRawFilePath = captureFile.takeIf { it.exists() }?.absolutePath,
+                        diagnosticLog = diag
                     )
                 )
             }
         } catch (t: Throwable) {
             val realReason = t.localizedMessage ?: t.javaClass.simpleName
             Log.e(TAG, "Unexpected error during stop/save sequence: $realReason", t)
+            val diag = buildSessionDiagnosticLog(
+                stage = "finalizeAndPersistCapture",
+                errorSummary = realReason,
+                config = config,
+                settings = settings,
+                vPipeline = vPipeline,
+                aPipeline = aPipeline,
+                muxer = muxer,
+                muxerResult = muxerResult,
+                throwable = t
+            )
             // Keep raw temp file intact per requirement
             controller.updateState(
                 RecorderState.Error(
                     message = "Save failed (raw file preserved): $realReason",
-                    preservedRawFilePath = captureFile?.takeIf { it.exists() }?.absolutePath
+                    preservedRawFilePath = captureFile?.takeIf { it.exists() }?.absolutePath,
+                    diagnosticLog = diag
                 )
             )
         } finally {
@@ -909,17 +1001,84 @@ class ScreenRecordService : Service() {
         shakeDetector = null
     }
 
-    private fun failAndStop(message: String, preservedRawFilePath: String? = null) {
+    private fun failAndStop(
+        message: String,
+        preservedRawFilePath: String? = null,
+        stage: String = "preStart",
+        throwable: Throwable? = null,
+        prebuiltDiagnosticLog: String? = null
+    ) {
         isSessionActive = false
         stopShakeMonitoring()
+        val diag = prebuiltDiagnosticLog ?: buildSessionDiagnosticLog(
+            stage = stage,
+            errorSummary = message,
+            config = resolvedConfig,
+            settings = activeSettings,
+            vPipeline = videoPipeline,
+            aPipeline = audioPipeline,
+            muxer = muxerCoordinator,
+            muxerResult = null,
+            throwable = throwable ?: lastStageException
+        )
         controller.updateState(
             RecorderState.Error(
                 message = message,
-                preservedRawFilePath = preservedRawFilePath
+                preservedRawFilePath = preservedRawFilePath,
+                diagnosticLog = diag
             )
         )
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun buildSessionDiagnosticLog(
+        stage: String,
+        errorSummary: String,
+        config: ResolvedVideoConfig?,
+        settings: RecordingSettings,
+        vPipeline: VideoEncoderPipeline?,
+        aPipeline: AudioCapturePipeline?,
+        muxer: MediaMuxerCoordinator?,
+        muxerResult: MediaMuxerCoordinator.MuxerStopResult?,
+        throwable: Throwable?
+    ): String {
+        val vMbps = (config?.bitrateBps ?: (settings.bitrateMbps * 1_000_000f).toInt()) / 1_000_000f
+        val vMode = config?.bitrateMode ?: settings.bitrateMode
+        val vWidth = config?.width ?: settings.customWidth
+        val vHeight = config?.height ?: settings.customHeight
+        val vFps = config?.fps ?: settings.fps
+        val audioSummary = "${settings.audioSourceMode.label} (${settings.audioSampleRateHz} Hz)"
+        val formatSummary = "${settings.container.label} ${vWidth}x${vHeight} @ ${vFps}fps, " +
+            String.format(Locale.US, "%.1f", vMbps) + " Mbps ${vMode.label}, Audio: $audioSummary"
+
+        val audioCodecDesc = buildString {
+            val primary = aPipeline?.primaryCodecName ?: settings.audioSourceMode.label
+            append(primary)
+            aPipeline?.secondaryCodecName?.let { sec -> append(" + $sec") }
+        }
+
+        val vSamples = muxerResult?.videoSampleCount ?: muxer?.totalVideoSamples ?: 0L
+        val aSamples = muxerResult?.audioSampleCount ?: muxer?.totalAudioSamples ?: 0L
+
+        return RecordingDiagnostics.formatDiagnosticLog(
+            CaptureDiagnosticSnapshot(
+                stage = stage,
+                errorSummary = errorSummary,
+                videoCodecLabel = (vPipeline?.activeCodec ?: config?.codec ?: settings.codec).label,
+                videoCodecName = vPipeline?.videoCodecName ?: settings.codec.mimeType,
+                audioCodecName = audioCodecDesc,
+                selectedFormatSummary = formatSummary,
+                videoFramesWritten = vSamples,
+                audioSamplesWritten = aSamples,
+                rawEncoderSamplesSeen = vPipeline?.rawEncoderSamplesSeen ?: 0L,
+                virtualDisplayCreated = vPipeline?.virtualDisplayCreated ?: false,
+                videoFormatChanged = vPipeline?.videoFormatChanged ?: false,
+                projectionStoppedEarly = projectionStoppedEarly,
+                audioTimedOut = muxer?.wasAudioTimedOut ?: false,
+                exceptionText = RecordingDiagnostics.formatThrowable(throwable)
+            )
+        )
     }
 
     private fun registerDisplayListener() {

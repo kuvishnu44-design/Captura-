@@ -22,13 +22,13 @@
     <string name="onboarding_next">Next</string>
     <string name="onboarding_get_started">Enter Studio</string>
     <string name="onboarding_welcome_title">Thank You for Choosing Captura</string>
-    <string name="onboarding_welcome_body">Every pro studio tool is unlocked from day one — 4K 120 FPS capture, dual audio, custom themes, and optional watermarks. No ads, no subscriptions, and zero user tracking.</string>
+    <string name="onboarding_welcome_body">Every pro studio tool is unlocked from day one — 4K 120 FPS capture, dual audio, floating HUD controls, and optional watermarks. No ads, no subscriptions, and zero user tracking.</string>
     <string name="onboarding_page1_title">Record Up to 4K &amp; 120 FPS</string>
     <string name="onboarding_page1_body">Hardware-accelerated H.264 &amp; H.265 capture with MP4, MKV, or WebM containers and razor-sharp frame pacing.</string>
     <string name="onboarding_page2_title">Dual Audio &amp; Optional Watermark</string>
     <string name="onboarding_page2_body">Mix internal device audio and voice mic at 48 kHz, and add your own optional text or image watermark only if you want one.</string>
-    <string name="onboarding_page3_title">Themes, Icons &amp; Floating HUD</string>
-    <string name="onboarding_page3_body">Tune System, AMOLED, or Light surfaces, alternate app icons, shake-to-stop, and customizable floating HUD controls.</string>
+    <string name="onboarding_page3_title">App Icons &amp; Floating HUD</string>
+    <string name="onboarding_page3_body">Customize alternate app icons, shake-to-stop, live facecam frames, and customizable floating HUD controls.</string>
 
     <!-- Permissions Flow -->
     <string name="perm_header">Capture Setup</string>
@@ -76,18 +76,15 @@
 
     <!-- Settings & Overlay Customization -->
     <string name="settings_title">Studio Settings</string>
-    <string name="settings_search_hint">Search video, audio, storage, theme…</string>
-    <string name="settings_theme_section">Appearance &amp; Identity</string>
-    <string name="settings_theme_mode">Surface Mode</string>
-    <string name="settings_accent_color">Accent Color</string>
-    <string name="settings_font_choice">Typography</string>
+    <string name="settings_search_hint">Search video, audio, storage, overlay…</string>
+    <string name="settings_theme_section">Watermark &amp; App Icon</string>
     <string name="settings_app_icon">Alternate App Icon</string>
     <string name="settings_modules_section">Capture &amp; Overlay Modules</string>
     <string name="settings_permissions_title">Capture Permissions</string>
     <string name="settings_permissions_ok">All required permissions active</string>
     <string name="settings_permissions_missing">Action needed — review revoked permissions</string>
     <string name="settings_privacy_note_title">100% On-Device Privacy</string>
-    <string name="settings_privacy_note_body">Zero ads, zero account sign-in, and zero user-identifying analytics. All video, audio, overlays, and JSON backups stay under your control on your device.</string>
+    <string name="settings_privacy_note_body">Zero ads, zero account sign-in, and zero user-identifying analytics. All video, audio, overlays, and preferences stay under your control on your device.</string>
     <string name="overlay_settings_title">Floating HUD Studio</string>
     <string name="overlay_reset_defaults">Reset Defaults</string>
     <string name="facecam_setup_title">Facecam Setup</string>

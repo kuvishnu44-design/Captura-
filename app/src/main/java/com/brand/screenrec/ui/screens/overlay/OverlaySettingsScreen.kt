@@ -71,7 +71,6 @@ import com.brand.screenrec.overlay.model.OverlayIconStyle
 import com.brand.screenrec.overlay.model.OverlayTimerStyle
 import com.brand.screenrec.overlay.ui.OverlayBubbleHud
 import com.brand.screenrec.recorder.controller.RecorderState
-import com.brand.screenrec.settings.AccentPreset
 import com.brand.screenrec.ui.theme.BrandCard
 import com.brand.screenrec.ui.theme.BrandChip
 import com.brand.screenrec.ui.theme.BrandDivider
@@ -335,14 +334,14 @@ fun OverlaySettingsScreen(
                         )
 
                         val swatches = listOf<Pair<String, Long?>>(
-                            "Theme" to null,
-                            "Cyber" to AccentPreset.NEON_CYBER.colorHex,
-                            "Toxic" to AccentPreset.TOXIC_GREEN.colorHex,
-                            "Crimson" to AccentPreset.CRIMSON_PULSE.colorHex,
-                            "Sunset" to AccentPreset.SUNSET_GRADIENT.colorHex,
-                            "Ice" to AccentPreset.ICE_BLUE.colorHex,
-                            "Purple" to AccentPreset.PURPLE_HAZE.colorHex,
-                            "Gold" to AccentPreset.GOLD_ELITE.colorHex
+                            "Default" to null,
+                            "Cyber" to 0xFF00E5FF,
+                            "Toxic" to 0xFF39FF14,
+                            "Crimson" to 0xFFFF2A55,
+                            "Sunset" to 0xFFFF6B35,
+                            "Ice" to 0xFF38BDF8,
+                            "Purple" to 0xFFA855F7,
+                            "Gold" to 0xFFFFC300
                         )
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -378,7 +377,7 @@ fun OverlaySettingsScreen(
                                         )
                                     } else if (hex == null) {
                                         Text(
-                                            text = "T",
+                                            text = "D",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = checkTint,
                                             fontWeight = FontWeight.Bold

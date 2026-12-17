@@ -121,4 +121,36 @@ class DeviceCapabilitiesAndVideoConfigTest {
         assertEquals(120f, summary.estimatedMbPerMinute, 0.5f)
         assertNotNull(summary.displayRefreshNote)
     }
+
+    @Test
+    fun `recommendedBitrateMbps matches automatic preset table across resolutions and fps`() {
+        assertEquals(5f, RecordingSettings.recommendedBitrateMbps(ResolutionTier.HD_720, 30), 0.01f)
+        assertEquals(5f, RecordingSettings.recommendedBitrateMbps(ResolutionTier.HD_720, 60), 0.01f)
+        assertEquals(10f, RecordingSettings.recommendedBitrateMbps(ResolutionTier.FHD_1080, 30), 0.01f)
+        assertEquals(16f, RecordingSettings.recommendedBitrateMbps(ResolutionTier.FHD_1080, 60), 0.01f)
+        assertEquals(25f, RecordingSettings.recommendedBitrateMbps(ResolutionTier.QHD_1440, 60), 0.01f)
+        assertEquals(50f, RecordingSettings.recommendedBitrateMbps(ResolutionTier.UHD_4K, 60), 0.01f)
+    }
+
+    @Test
+    fun `buildEffectiveSummary uses auto defaults unless manual bitrate override is active`() {
+        val inspector = DeviceCapabilityInspector(ContextWrapper(null))
+        val caps = sampleCapabilities(supportedCodecs = listOf(VideoCodec.H264))
+
+        val auto1080at30 = RecordingSettings(
+            resolution = ResolutionTier.FHD_1080,
+            fps = 30,
+            bitrateMbps = 99f, // stale stored value should be overridden when auto is active
+            isManualBitrateOverride = false
+        )
+        assertEquals(10f, inspector.buildEffectiveSummary(auto1080at30, caps).bitrateMbps, 0.01f)
+
+        val manualOverride = RecordingSettings(
+            resolution = ResolutionTier.FHD_1080,
+            fps = 30,
+            bitrateMbps = 42f,
+            isManualBitrateOverride = true
+        )
+        assertEquals(42f, inspector.buildEffectiveSummary(manualOverride, caps).bitrateMbps, 0.01f)
+    }
 }

@@ -31,11 +31,11 @@ import androidx.compose.material.icons.outlined.FiberManualRecord
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +56,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.brand.screenrec.R
-import com.brand.screenrec.settings.AccentPreset
 import com.brand.screenrec.ui.theme.BrandButton
 import com.brand.screenrec.ui.theme.BrandCard
 import com.brand.screenrec.ui.theme.BrandChip
@@ -91,7 +90,7 @@ private val onboardingPages = listOf(
         bodyRes = R.string.onboarding_page2_body
     ),
     OnboardingPageSpec(
-        badge = "03 / STUDIO THEMES & CONTROLS",
+        badge = "03 / ICONS & FLOATING HUD",
         titleRes = R.string.onboarding_page3_title,
         bodyRes = R.string.onboarding_page3_body
     )
@@ -172,7 +171,7 @@ fun OnboardingScreen(
                         0 -> WelcomeThankYouVisual()
                         1 -> StudioEngineVisual()
                         2 -> ProAudioMixerVisual()
-                        else -> ThemeAndOverlayVisual()
+                        else -> HudAndControlsVisual()
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -470,7 +469,7 @@ private fun ProAudioMixerVisual() {
 }
 
 @Composable
-private fun ThemeAndOverlayVisual() {
+private fun HudAndControlsVisual() {
     val extended = LocalCapturaColors.current
     BrandCard(
         modifier = Modifier
@@ -489,14 +488,14 @@ private fun ThemeAndOverlayVisual() {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Outlined.Palette,
+                        imageVector = Icons.Outlined.Tune,
                         contentDescription = null,
                         tint = extended.textSecondary,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "CONTROLS, ICONS & THEME",
+                        text = "CONTROLS, ICONS & HUD",
                         style = MaterialTheme.typography.labelMedium,
                         color = extended.textPrimary
                     )
@@ -549,17 +548,11 @@ private fun ThemeAndOverlayVisual() {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
-                AccentPreset.entries.filter { it != AccentPreset.CUSTOM }.forEach { preset ->
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(preset.color)
-                            .border(1.dp, extended.cardBorder, CircleShape)
-                    )
-                }
+                BrandChip(label = "Facecam", selected = false, onClick = {})
+                BrandChip(label = "App Icons", selected = false, onClick = {})
+                BrandChip(label = "Shake Stop", selected = false, onClick = {})
             }
         }
     }

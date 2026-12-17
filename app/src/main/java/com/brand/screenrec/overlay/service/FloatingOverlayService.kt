@@ -47,7 +47,6 @@ import com.brand.screenrec.recorder.ui.ProjectionConsentActivity
 import com.brand.screenrec.settings.FacecamCornerSnap
 import com.brand.screenrec.settings.RecordingSettings
 import com.brand.screenrec.settings.SettingsRepository
-import com.brand.screenrec.settings.ThemeConfig
 import com.brand.screenrec.ui.theme.CapturaTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -97,7 +96,6 @@ class FloatingOverlayService : Service() {
 
     private var currentConfig by mutableStateOf(OverlayConfig())
     private var currentRecordingSettings by mutableStateOf(RecordingSettings())
-    private var currentTheme by mutableStateOf(ThemeConfig())
     private var currentRecorderState by mutableStateOf<RecorderState>(RecorderState.Idle)
     private var currentFacecamBitmap by mutableStateOf<Bitmap?>(null)
     private var isExpanded by mutableStateOf(false)
@@ -176,7 +174,7 @@ class FloatingOverlayService : Service() {
     private fun createBubbleWindow(owner: OverlayLifecycleOwner) {
         val view = ComposeView(this).apply {
             setContent {
-                CapturaTheme(themeConfig = currentTheme) {
+                CapturaTheme {
                     OverlayBubbleHud(
                         config = currentConfig,
                         recorderState = currentRecorderState,
@@ -281,7 +279,7 @@ class FloatingOverlayService : Service() {
         val view = ComposeView(this).apply {
             visibility = View.GONE
             setContent {
-                CapturaTheme(themeConfig = currentTheme) {
+                CapturaTheme {
                     OverlayCloseZoneTarget(isHighlighted = isCloseZoneHighlighted)
                 }
             }
@@ -310,7 +308,7 @@ class FloatingOverlayService : Service() {
         val view = ComposeView(this).apply {
             visibility = View.GONE
             setContent {
-                CapturaTheme(themeConfig = currentTheme) {
+                CapturaTheme {
                     if (showCloseConfirmDialog) {
                         OverlayRecordingConfirmCard(
                             onHideBubbleOnly = {
@@ -356,7 +354,7 @@ class FloatingOverlayService : Service() {
         val view = ComposeView(this).apply {
             visibility = View.GONE
             setContent {
-                CapturaTheme(themeConfig = currentTheme) {
+                CapturaTheme {
                     val fc = currentRecordingSettings.facecamConfig
                     val (screenW, screenH) = readDisplaySizePx()
                     val bounds = fc.computeBoundsPx(screenW.toFloat(), screenH.toFloat())
@@ -423,12 +421,6 @@ class FloatingOverlayService : Service() {
     }
 
     private fun observeStreams() {
-        serviceScope.launch {
-            settingsRepository.themeConfig.collectLatest { theme ->
-                currentTheme = theme
-            }
-        }
-
         serviceScope.launch {
             settingsRepository.recordingSettings.collectLatest { rec ->
                 currentRecordingSettings = rec

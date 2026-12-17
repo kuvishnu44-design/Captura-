@@ -26,7 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.brand.screenrec.R
-import com.brand.screenrec.ui.theme.AmoledBackground
 import com.brand.screenrec.ui.theme.BrandLogoMark
 import com.brand.screenrec.ui.theme.BrandProgressBar
 import com.brand.screenrec.ui.theme.LocalCapturaColors
@@ -65,7 +64,7 @@ fun SplashScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AmoledBackground)
+            .background(extended.background)
             .testTag("splash_screen"),
         contentAlignment = Alignment.Center
     ) {

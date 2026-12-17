@@ -161,6 +161,7 @@ fun VideoManualControls(
     onCustomResolutionApplied: (Int, Int) -> Unit,
     onFpsSelected: (Int) -> Unit,
     onBitrateChange: (Float) -> Unit,
+    onAutoBitrateClicked: () -> Unit = {},
     onBitrateModeSelected: (BitrateMode) -> Unit,
     onOrientationSelected: (RecordingOrientation) -> Unit,
     onCodecSelected: (VideoCodec) -> Unit,
@@ -389,9 +390,22 @@ fun VideoManualControls(
 
         if (showBitrate) {
             BrandDivider()
+            val effectiveMbps = if (settings.isManualBitrateOverride) {
+                settings.bitrateMbps
+            } else {
+                summary.bitrateMbps
+            }.coerceIn(1f, 100f)
+            val recommendedMbps = RecordingSettings.recommendedBitrateMbps(
+                resolution = settings.resolution,
+                fps = settings.fps,
+                customWidth = settings.customWidth,
+                customHeight = settings.customHeight,
+                nativeWidth = capabilities.nativeDisplayWidthPx,
+                nativeHeight = capabilities.nativeDisplayHeightPx
+            )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                var mbpsText by remember(settings.bitrateMbps.roundToInt()) {
-                    mutableStateOf(settings.bitrateMbps.roundToInt().toString())
+                var mbpsText by remember(effectiveMbps.roundToInt()) {
+                    mutableStateOf(effectiveMbps.roundToInt().toString())
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -399,7 +413,15 @@ fun VideoManualControls(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Bitrate (1–100 Mbps)", style = MaterialTheme.typography.titleSmall, color = extended.textPrimary)
+                        Text(
+                            text = if (settings.isManualBitrateOverride) {
+                                "Bitrate (Manual Override)"
+                            } else {
+                                "Bitrate (Auto Default)"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = extended.textPrimary
+                        )
                         Text(
                             text = "Estimated size: ${summary.estimatedSizeLabel}",
                             style = MaterialTheme.typography.labelSmall,
@@ -426,7 +448,7 @@ fun VideoManualControls(
                 }
 
                 BrandSlider(
-                    value = settings.bitrateMbps.coerceIn(1f, 100f),
+                    value = effectiveMbps,
                     onValueChange = { onBitrateChange(it.roundToInt().coerceIn(1, 100).toFloat()) },
                     enabled = enabled,
                     valueRange = 1f..100f,
@@ -437,6 +459,13 @@ fun VideoManualControls(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    BrandChip(
+                        label = "Auto (${recommendedMbps.roundToInt()} Mbps)",
+                        selected = !settings.isManualBitrateOverride,
+                        enabled = enabled,
+                        onClick = onAutoBitrateClicked,
+                        modifier = Modifier.testTag("video_bitrate_auto_chip")
+                    )
                     BitrateMode.entries.forEach { mode ->
                         val modeSupported = mode == BitrateMode.VBR || capabilities.supportsCbr
                         BrandChip(

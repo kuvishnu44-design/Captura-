@@ -3,7 +3,6 @@ package com.brand.screenrec.ui.screens.settings
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -85,9 +84,6 @@ fun SettingsScreen(
     var showTemplateDialog by remember { mutableStateOf(false) }
     var showFolderDialog by remember { mutableStateOf(false) }
     var showWatermarkDialog by remember { mutableStateOf(false) }
-    var showCustomHexDialog by remember { mutableStateOf(false) }
-    var showBackupDialog by remember { mutableStateOf(false) }
-    var exportedJsonSnapshot by remember { mutableStateOf("") }
     var showResetDialog by remember { mutableStateOf(false) }
     var activeAboutDoc by remember { mutableStateOf<AboutDocType?>(null) }
 
@@ -121,27 +117,6 @@ fun SettingsScreen(
         viewModel.onCleanupConsentResult(result.resultCode == Activity.RESULT_OK)
     }
 
-    val createBackupDocLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            viewModel.writeBackupToUri(uri)
-        }
-    }
-
-    val openBackupDocLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.readBackupFromUri(uri) { raw ->
-                viewModel.importBackupJson(raw) { ok, msg ->
-                    if (ok) showBackupDialog = false
-                    scope.launch { snackbarHostState.showSnackbar(msg) }
-                }
-            }
-        }
-    }
-
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -164,18 +139,6 @@ fun SettingsScreen(
                         context.startActivity(event.intent)
                     } catch (_: ActivityNotFoundException) {
                         snackbarHostState.showSnackbar("No compatible app found on this device.")
-                    }
-                }
-                is SettingsUiEvent.ShareJsonBackup -> {
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "application/json"
-                        putExtra(Intent.EXTRA_SUBJECT, event.fileName)
-                        putExtra(Intent.EXTRA_TEXT, event.jsonText)
-                    }
-                    try {
-                        context.startActivity(Intent.createChooser(shareIntent, "Share Captura Settings Backup"))
-                    } catch (_: ActivityNotFoundException) {
-                        snackbarHostState.showSnackbar("No share target available.")
                     }
                 }
             }
@@ -310,7 +273,7 @@ fun SettingsScreen(
                                             textAlign = TextAlign.Center
                                         )
                                         Text(
-                                            text = "Try searching for 4K, FPS, microphone, close, facecam, template, AMOLED, or backup.",
+                                            text = "Try searching for 4K, FPS, microphone, close, facecam, template, watermark, or reset.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = extended.textSecondary,
                                             textAlign = TextAlign.Center
@@ -354,6 +317,7 @@ fun SettingsScreen(
                                     onCustomResolutionApplied = viewModel::setCustomResolution,
                                     onFpsSelected = viewModel::setTargetFps,
                                     onBitrateChange = viewModel::setBitrateMbps,
+                                    onAutoBitrateClicked = viewModel::useAutoBitrate,
                                     onBitrateModeSelected = viewModel::setBitrateMode,
                                     onCodecSelected = viewModel::setVideoCodec,
                                     onContainerSelected = viewModel::setVideoContainer,
@@ -420,14 +384,10 @@ fun SettingsScreen(
                                     onCleanUpNow = viewModel::runAutoDeleteCleanupNow
                                 )
 
-                                AppearanceAndWatermarkSection(
-                                    themeConfig = snapshot.themeConfig,
+                                WatermarkAndIconSection(
+                                    appIcon = snapshot.appIcon,
                                     watermarkConfig = snapshot.watermarkConfig,
                                     searchQuery = query,
-                                    onThemeModeSelected = viewModel::setThemeMode,
-                                    onAccentPresetSelected = viewModel::setAccentPreset,
-                                    onOpenCustomAccentHex = { showCustomHexDialog = true },
-                                    onFontChoiceSelected = viewModel::setFontChoice,
                                     onAppIconSelected = viewModel::setAppIconOption,
                                     onOpenWatermarkStudio = { showWatermarkDialog = true }
                                 )
@@ -439,14 +399,8 @@ fun SettingsScreen(
                                     onOpenOverlaySettings = onOpenOverlaySettings
                                 )
 
-                                BackupAndResetSection(
+                                ResetSettingsSection(
                                     searchQuery = query,
-                                    onOpenBackupRestore = {
-                                        scope.launch {
-                                            exportedJsonSnapshot = viewModel.generateBackupJson()
-                                            showBackupDialog = true
-                                        }
-                                    },
                                     onOpenResetDialog = { showResetDialog = true }
                                 )
 
@@ -499,26 +453,6 @@ fun SettingsScreen(
                     )
                 }
 
-                if (showCustomHexDialog) {
-                    CustomAccentHexDialog(
-                        initialPrimaryHex = snapshot.themeConfig.customAccentHex,
-                        initialSecondaryHex = snapshot.themeConfig.customSecondaryHex,
-                        onDismiss = { showCustomHexDialog = false },
-                        onApply = viewModel::setCustomDualAccentHex
-                    )
-                }
-
-                if (showBackupDialog) {
-                    BackupRestoreDialog(
-                        exportedJson = exportedJsonSnapshot,
-                        onSaveToFile = { createBackupDocLauncher.launch("captura_settings_backup.json") },
-                        onOpenFromFile = { openBackupDocLauncher.launch(arrayOf("application/json", "text/*")) },
-                        onShareJson = viewModel::shareBackupJson,
-                        onRestoreJson = { raw, cb -> viewModel.importBackupJson(raw, cb) },
-                        onDismiss = { showBackupDialog = false }
-                    )
-                }
-
                 if (showResetDialog) {
                     ResetAllSettingsDialog(
                         onConfirmReset = viewModel::resetAllSettings,
@@ -548,13 +482,11 @@ private val searchableKeywords = listOf(
     "tile", "quick settings", "sensitivity", "low storage", "auto-stop", "pause", "call", "incoming",
     "storage", "folder", "path", "movies", "captura", "filename", "template", "label", "date", "time", "usage",
     "space", "free", "auto-delete", "cleanup", "old", "days",
-    "appearance", "theme", "surface", "amoled", "dark", "light", "system", "accent", "color", "neon",
-    "cyber", "toxic", "crimson", "sunset", "ice", "purple", "gold", "stealth", "gradient", "hex",
-    "font", "typography", "sora", "dm sans", "jakarta", "studio", "orbitron", "chakra", "space grotesk", "rajdhani", "inter", "mono", "icon", "launcher",
-    "alternate", "watermark", "logo", "text", "image", "none",
+    "icon", "launcher", "alternate", "stealth", "crimson", "gold",
+    "watermark", "logo", "text", "image", "none",
     "overlay", "floating", "hud", "facecam", "shape", "preview", "handedness",
     "permissions", "microphone", "camera", "battery",
-    "backup", "restore", "json", "export", "import", "reset", "defaults",
+    "reset", "defaults",
     "about", "version", "privacy", "policy", "terms", "disclaimer", "licenses", "rate", "support",
     "feedback", "paid", "integrity"
 )
