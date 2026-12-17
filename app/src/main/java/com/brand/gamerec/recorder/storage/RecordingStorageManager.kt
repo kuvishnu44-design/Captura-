@@ -123,6 +123,7 @@ class RecordingStorageManager @Inject constructor(
                 ?: throw IllegalStateException("Unable to create MediaStore entry in $relativePath.")
 
             try {
+                Log.i(TAG, "Step 5: Copying temp recording (${tempFile.length()}B) to MediaStore $relativePath/$displayName")
                 resolver.openOutputStream(uri)?.use { outStream ->
                     FileInputStream(tempFile).use { inStream ->
                         inStream.copyTo(outStream, bufferSize = 64 * 1024)
@@ -132,16 +133,18 @@ class RecordingStorageManager @Inject constructor(
                 val publishValues = ContentValues().apply {
                     put(MediaStore.Video.Media.IS_PENDING, 0)
                 }
-                resolver.update(uri, publishValues, null, null)
+                val updatedRows = resolver.update(uri, publishValues, null, null)
+                Log.i(TAG, "Step 5: Cleared IS_PENDING and finalized MediaStore entry (rows=$updatedRows, uri=$uri)")
             } catch (t: Throwable) {
                 runCatching { resolver.delete(uri, null, null) }
-                throw t
+                throw IllegalStateException("Failed to write or publish MediaStore entry: ${t.localizedMessage ?: t.javaClass.simpleName}", t)
             }
 
             val sizeBytes = tempFile.length()
             val finalWidth = metadata.width.takeIf { it > 0 } ?: width
             val finalHeight = metadata.height.takeIf { it > 0 } ?: height
 
+            Log.i(TAG, "Step 6: Inserting Room recording entity ($displayName, ${metadata.durationMs}ms)")
             val entityId = recordingDao.upsert(
                 RecordingEntity(
                     title = titleWithoutExt,
@@ -160,6 +163,7 @@ class RecordingStorageManager @Inject constructor(
                     audioTrackCount = audioTrackCount
                 )
             )
+            Log.i(TAG, "Step 6: Room record inserted (id=$entityId)")
 
             runCatching { tempFile.delete() }
             Log.i(TAG, "Saved recording '$displayName' (${sizeBytes}B, ${metadata.durationMs}ms) -> $uri")

@@ -452,7 +452,8 @@ class ScreenRecordService : Service() {
         unregisterDisplayListener()
         stopShakeMonitoring()
 
-        controller.updateState(RecorderState.Saving)
+        controller.updateState(RecorderState.Saving("Saving…"))
+        updateSavingNotification()
 
         val captureFile = tempFile
         val elapsedMs = clock?.elapsedActiveMs() ?: 0L
@@ -461,53 +462,22 @@ class ScreenRecordService : Service() {
         val activeCodec = videoPipeline?.activeCodec ?: config?.codec ?: settings.codec
         val capturedAudioTracks = audioPipeline?.activeAudioTrackCount ?: 0
 
-        appScope.launch {
-            val finalized = withContext(Dispatchers.IO) {
-                releaseSessionResources()
-            }
-
-            if (finalized && captureFile != null && captureFile.exists() && captureFile.length() > 0L) {
-                val result = storageManager.saveTempFileToMediaStoreAndRoom(
-                    tempFile = captureFile,
-                    template = settings.filenameTemplate,
-                    gameName = settings.activeGameName,
-                    width = config?.width ?: 1920,
-                    height = config?.height ?: 1080,
-                    fps = config?.fps ?: settings.fps,
-                    bitrateBps = config?.bitrateBps ?: (settings.bitrateMbps * 1_000_000).toInt(),
-                    codec = activeCodec,
-                    fallbackDurationMs = elapsedMs,
-                    audioTrackCount = capturedAudioTracks,
-                    saveFolder = activeStorageSettings.saveFolder,
-                    resolutionLabel = settings.resolution.label,
-                    containerExtension = settings.container.extension
+        appScope.launch(Dispatchers.IO + NonCancellable) {
+            try {
+                finalizeAndPersistCapture(
+                    captureFile = captureFile,
+                    elapsedMs = elapsedMs,
+                    config = config,
+                    settings = settings,
+                    activeCodec = activeCodec,
+                    capturedAudioTracks = capturedAudioTracks,
+                    reason = reason
                 )
-                result.onSuccess { saved ->
-                    postSavedNotification(
-                        title = "Clip Saved",
-                        body = reason ?: "${saved.displayName} saved to Movies/${activeStorageSettings.saveFolder}"
-                    )
-                    controller.updateState(RecorderState.Idle)
-                }.onFailure { err ->
-                    Log.e(TAG, "Failed to save recording to MediaStore", err)
-                    controller.updateState(
-                        RecorderState.Error(
-                            message = err.localizedMessage ?: "Failed to save clip."
-                        )
-                    )
+            } finally {
+                withContext(Dispatchers.Main) {
+                    ServiceCompat.stopForeground(this@ScreenRecordService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                    stopSelf()
                 }
-            } else {
-                runCatching { captureFile?.delete() }
-                if (reason != null) {
-                    controller.updateState(RecorderState.Error(message = reason))
-                } else {
-                    controller.updateState(RecorderState.Idle)
-                }
-            }
-
-            withContext(Dispatchers.Main) {
-                ServiceCompat.stopForeground(this@ScreenRecordService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                stopSelf()
             }
         }
     }
@@ -517,8 +487,10 @@ class ScreenRecordService : Service() {
         isSessionActive = false
         tickerJob?.cancel()
         tickerJob = null
+        unregisterDisplayListener()
         stopShakeMonitoring()
 
+        controller.updateState(RecorderState.Saving("Saving…"))
         val captureFile = tempFile
         val elapsedMs = clock?.elapsedActiveMs() ?: 0L
         val config = resolvedConfig
@@ -526,32 +498,146 @@ class ScreenRecordService : Service() {
         val activeCodec = videoPipeline?.activeCodec ?: config?.codec ?: settings.codec
         val capturedAudioTracks = audioPipeline?.activeAudioTrackCount ?: 0
 
-        val finalized = releaseSessionResources()
-        if (finalized && captureFile != null && captureFile.exists() && captureFile.length() > 0L) {
-            runBlocking(NonCancellable + Dispatchers.IO) {
-                storageManager.saveTempFileToMediaStoreAndRoom(
-                    tempFile = captureFile,
-                    template = settings.filenameTemplate,
-                    gameName = settings.activeGameName,
-                    width = config?.width ?: 1920,
-                    height = config?.height ?: 1080,
-                    fps = config?.fps ?: settings.fps,
-                    bitrateBps = config?.bitrateBps ?: (settings.bitrateMbps * 1_000_000).toInt(),
-                    codec = activeCodec,
-                    fallbackDurationMs = elapsedMs,
-                    audioTrackCount = capturedAudioTracks,
-                    saveFolder = activeStorageSettings.saveFolder,
-                    resolutionLabel = settings.resolution.label,
-                    containerExtension = settings.container.extension
-                ).onSuccess { saved ->
-                    postSavedNotification(title = "Partial Clip Saved", body = "$stopReasonNotice (${saved.displayName})")
-                }
-            }
-        } else {
-            runCatching { captureFile?.delete() }
+        runBlocking(NonCancellable + Dispatchers.IO) {
+            finalizeAndPersistCapture(
+                captureFile = captureFile,
+                elapsedMs = elapsedMs,
+                config = config,
+                settings = settings,
+                activeCodec = activeCodec,
+                capturedAudioTracks = capturedAudioTracks,
+                reason = stopReasonNotice
+            )
         }
-        controller.updateState(RecorderState.Idle)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+    }
+
+    private suspend fun finalizeAndPersistCapture(
+        captureFile: File?,
+        elapsedMs: Long,
+        config: ResolvedVideoConfig?,
+        settings: RecordingSettings,
+        activeCodec: com.brand.gamerec.settings.VideoCodec,
+        capturedAudioTracks: Int,
+        reason: String?
+    ) {
+        val vPipeline = videoPipeline
+        val aPipeline = audioPipeline
+        val muxer = muxerCoordinator
+
+        var muxerResult = MediaMuxerCoordinator.MuxerStopResult(
+            wasStarted = false,
+            videoSampleCount = 0L,
+            error = null
+        )
+
+        try {
+            // (1) Signal end-of-stream to video encoder (signalEndOfInputStream) and audio encoder
+            Log.i(TAG, "Stop Step 1: Signaling EOS to video & audio encoders (reason=$reason)")
+            runCatching { facecamSource?.stop() }
+                .onFailure { Log.w(TAG, "Facecam stop warning", it) }
+            facecamSource = null
+
+            runCatching { vPipeline?.signalEndOfStream() }
+                .onFailure { Log.w(TAG, "Video EOS signal warning", it) }
+            runCatching { aPipeline?.signalEndOfStream() }
+                .onFailure { Log.w(TAG, "Audio EOS signal warning", it) }
+
+            // (2) Drain both until BUFFER_FLAG_END_OF_STREAM & (3) Stop and release codecs
+            Log.i(TAG, "Stop Steps 2-3: Draining encoders to BUFFER_FLAG_END_OF_STREAM and releasing codecs")
+            runCatching { aPipeline?.awaitDrainAndReleaseCodecs() }
+                .onFailure { Log.w(TAG, "Audio drain/release warning", it) }
+            runCatching { vPipeline?.drainToEosAndReleaseCodec() }
+                .onFailure { Log.w(TAG, "Video drain/release warning", it) }
+
+            // (4) muxer.stop() and release() inside try/finally, only if muxer was started
+            Log.i(TAG, "Stop Step 4: Stopping & releasing MediaMuxer")
+            if (muxer != null) {
+                muxerResult = muxer.stopAndReleaseWithResult()
+            }
+
+            // Guard against zero-frame or empty recordings before MediaStore/Room insert
+            val fileLength = captureFile?.takeIf { it.exists() }?.length() ?: 0L
+            if (muxerResult.error != null && !muxerResult.hasFrames) {
+                val realReason = muxerResult.error?.localizedMessage ?: "Muxer failed before finalizing frames"
+                Log.e(TAG, "Stop aborted: muxer error ($realReason)")
+                runCatching { captureFile?.delete() }
+                controller.updateState(RecorderState.Error(message = "Could not save recording: $realReason"))
+                return
+            }
+
+            if (muxerResult.videoSampleCount <= 0L || !muxerResult.wasStarted || captureFile == null || fileLength <= 0L) {
+                Log.w(
+                    TAG,
+                    "Zero-frame guard triggered (wasStarted=${muxerResult.wasStarted}, " +
+                        "videoSamples=${muxerResult.videoSampleCount}, fileBytes=$fileLength)"
+                )
+                runCatching { captureFile?.delete() }
+                val message = reason?.let {
+                    "$it (no video frames were captured)"
+                } ?: "Recording stopped with zero captured frames. Check screen capture permissions and try again."
+                controller.updateState(RecorderState.Error(message = message))
+                return
+            }
+
+            // (5) Clear IS_PENDING and finalize MediaStore entry & (6) Insert Room record
+            Log.i(TAG, "Stop Steps 5-6: Finalizing MediaStore entry & inserting Room record (${fileLength}B, ${muxerResult.videoSampleCount} frames)")
+            val result = storageManager.saveTempFileToMediaStoreAndRoom(
+                tempFile = captureFile,
+                template = settings.filenameTemplate,
+                gameName = settings.activeGameName,
+                width = config?.width ?: 1920,
+                height = config?.height ?: 1080,
+                fps = config?.fps ?: settings.fps,
+                bitrateBps = config?.bitrateBps ?: (settings.bitrateMbps * 1_000_000).toInt(),
+                codec = activeCodec,
+                fallbackDurationMs = elapsedMs,
+                audioTrackCount = capturedAudioTracks,
+                saveFolder = activeStorageSettings.saveFolder,
+                resolutionLabel = settings.resolution.label,
+                containerExtension = settings.container.extension
+            )
+
+            result.onSuccess { saved ->
+                postSavedNotification(
+                    title = "Clip Saved",
+                    body = reason ?: "${saved.displayName} saved to Movies/${activeStorageSettings.saveFolder}"
+                )
+                controller.updateState(RecorderState.Idle)
+            }.onFailure { err ->
+                val realReason = err.localizedMessage ?: err.javaClass.simpleName
+                Log.e(TAG, "Stop Steps 5-6 failed: $realReason", err)
+                runCatching { captureFile.delete() }
+                controller.updateState(
+                    RecorderState.Error(message = "Save failed: $realReason")
+                )
+            }
+        } catch (t: Throwable) {
+            val realReason = t.localizedMessage ?: t.javaClass.simpleName
+            Log.e(TAG, "Unexpected error during stop/save sequence: $realReason", t)
+            runCatching { captureFile?.delete() }
+            controller.updateState(
+                RecorderState.Error(message = "Save failed: $realReason")
+            )
+        } finally {
+            // (7) Stop VirtualDisplay, MediaProjection, and clear session references
+            Log.i(TAG, "Stop Step 7: Releasing VirtualDisplay, MediaProjection, and service session")
+            runCatching { vPipeline?.releaseVirtualDisplay() }
+            videoPipeline = null
+            audioPipeline = null
+            muxerCoordinator = null
+
+            val projection = mediaProjection
+            val callback = projectionCallback
+            if (projection != null && callback != null) {
+                runCatching { projection.unregisterCallback(callback) }
+            }
+            runCatching { projection?.stop() }
+            mediaProjection = null
+            projectionCallback = null
+            clock = null
+            tempFile = null
+        }
     }
 
     private fun releaseSessionResources(): Boolean {
@@ -561,11 +647,12 @@ class ScreenRecordService : Service() {
         runCatching { audioPipeline?.stopAndRelease() }
         audioPipeline = null
 
-        runCatching { videoPipeline?.stopAndRelease() }
-        videoPipeline = null
-
+        runCatching { videoPipeline?.signalEndOfStream() }
+        runCatching { videoPipeline?.drainToEosAndReleaseCodec() }
         val finalized = runCatching { muxerCoordinator?.stopAndRelease() ?: false }.getOrDefault(false)
         muxerCoordinator = null
+        runCatching { videoPipeline?.releaseVirtualDisplay() }
+        videoPipeline = null
 
         val projection = mediaProjection
         val callback = projectionCallback
@@ -578,6 +665,20 @@ class ScreenRecordService : Service() {
         clock = null
         tempFile = null
         return finalized
+    }
+
+    private fun updateSavingNotification() {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        val notif = NotificationCompat.Builder(this, NotificationChannelManager.CHANNEL_RECORDING)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle("Captura")
+            .setContentText("Saving…")
+            .setOngoing(true)
+            .setProgress(0, 0, true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build()
+        manager.notify(NOTIFICATION_ID, notif)
     }
 
     private fun captureScreenshotDuringRecording() {

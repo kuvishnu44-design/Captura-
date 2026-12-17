@@ -25,13 +25,24 @@ class MediaMuxerCoordinator(
 
     private var muxerStarted = false
     private var muxerStopped = false
-    private var hasWrittenVideoSample = false
+    private var videoSampleCount = 0L
 
     private var lastVideoPtsWritten = -1L
     private val lastAudioPtsWritten = LongArray(2) { -1L }
 
+    data class MuxerStopResult(
+        val wasStarted: Boolean,
+        val videoSampleCount: Long,
+        val error: Throwable? = null
+    ) {
+        val hasFrames: Boolean get() = wasStarted && videoSampleCount > 0L
+    }
+
     val isStarted: Boolean
         get() = synchronized(lock) { muxerStarted }
+
+    val totalVideoSamples: Long
+        get() = synchronized(lock) { videoSampleCount }
 
     fun setOrientationHint(degrees: Int) {
         synchronized(lock) {
@@ -90,7 +101,7 @@ class MediaMuxerCoordinator(
             }
             lastVideoPtsWritten = info.presentationTimeUs
             muxer.writeSampleData(videoTrackIndex, buffer, info)
-            hasWrittenVideoSample = true
+            videoSampleCount++
         }
     }
 
@@ -108,24 +119,48 @@ class MediaMuxerCoordinator(
         }
     }
 
-    fun stopAndRelease(): Boolean = synchronized(lock) {
-        if (muxerStopped) return hasWrittenVideoSample
+    fun stopAndReleaseWithResult(): MuxerStopResult = synchronized(lock) {
+        if (muxerStopped) {
+            return MuxerStopResult(
+                wasStarted = videoSampleCount > 0L,
+                videoSampleCount = videoSampleCount,
+                error = null
+            )
+        }
         muxerStopped = true
+        val startedBeforeStop = muxerStarted
+        var stopError: Throwable? = null
 
-        var finalized = false
-        if (muxerStarted) {
-            runCatching {
+        try {
+            if (startedBeforeStop) {
+                Log.i(TAG, "Step 4: Stopping MediaMuxer (videoSamples=$videoSampleCount)")
                 muxer.stop()
-                finalized = hasWrittenVideoSample
-                Log.i(TAG, "MediaMuxer stopped cleanly (validVideo=$finalized)")
-            }.onFailure { t ->
-                Log.w(TAG, "MediaMuxer stop failed (partial file may be incomplete)", t)
+                Log.i(TAG, "Step 4: MediaMuxer stopped cleanly")
+            } else {
+                Log.w(TAG, "Step 4: MediaMuxer was never started (videoSamples=$videoSampleCount); skipping muxer.stop()")
+            }
+        } catch (t: Throwable) {
+            stopError = t
+            Log.e(TAG, "Step 4: MediaMuxer stop() failed", t)
+        } finally {
+            muxerStarted = false
+            try {
+                muxer.release()
+                Log.i(TAG, "Step 4: MediaMuxer released")
+            } catch (t: Throwable) {
+                if (stopError == null) stopError = t
+                Log.w(TAG, "Step 4: MediaMuxer release() warning", t)
             }
         }
-        runCatching { muxer.release() }
-        muxerStarted = false
-        return finalized
+
+        return MuxerStopResult(
+            wasStarted = startedBeforeStop,
+            videoSampleCount = videoSampleCount,
+            error = stopError
+        )
     }
+
+    fun stopAndRelease(): Boolean = stopAndReleaseWithResult().hasFrames
 
     private fun tryStartLocked() {
         if (muxerStarted || muxerStopped) return

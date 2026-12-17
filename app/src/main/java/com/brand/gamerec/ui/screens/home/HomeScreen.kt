@@ -13,7 +13,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,34 +34,28 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +64,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -81,10 +75,18 @@ import com.brand.gamerec.settings.AudioSourceMode
 import com.brand.gamerec.settings.VideoCodec
 import com.brand.gamerec.ui.components.EffectiveOutputCard
 import com.brand.gamerec.ui.components.VideoManualControls
-import com.brand.gamerec.ui.theme.AnimatedGradientRecordButton
-import com.brand.gamerec.ui.theme.GlassSurfaceCard
-import com.brand.gamerec.ui.theme.JetBrainsMonoFamily
+import com.brand.gamerec.ui.theme.BrandButton
+import com.brand.gamerec.ui.theme.BrandCard
+import com.brand.gamerec.ui.theme.BrandChip
+import com.brand.gamerec.ui.theme.BrandEmptyState
+import com.brand.gamerec.ui.theme.BrandLoadingView
+import com.brand.gamerec.ui.theme.BrandOutlinedButton
+import com.brand.gamerec.ui.theme.BrandRecordButton
+import com.brand.gamerec.ui.theme.BrandSectionHeader
+import com.brand.gamerec.ui.theme.BrandSwitch
+import com.brand.gamerec.ui.theme.BrandTopBar
 import com.brand.gamerec.ui.theme.LocalCapturaColors
+import com.brand.gamerec.ui.theme.asTabularNumeric
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -93,12 +95,15 @@ fun HomeScreen(
     allRequiredPermissionsGranted: Boolean,
     onOpenPermissions: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
+    onOpenPlayer: (Long) -> Unit = {},
+    onOpenEditor: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val extended = LocalCapturaColors.current
 
     val projectionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -115,626 +120,576 @@ fun HomeScreen(
         viewModel.setFacecamEnabled(granted)
     }
 
-    val primary = MaterialTheme.colorScheme.primary
-    val extended = LocalCapturaColors.current
     val recState = uiState.recorderState
     val settings = uiState.settings
     val isNoOverlayMode = uiState.permissionState.isNoOverlayMode
     val canEditSettings = recState is RecorderState.Idle || recState is RecorderState.Error
 
+    val statusText = when (recState) {
+        is RecorderState.Idle -> stringResource(R.string.tagline)
+        is RecorderState.Countdown -> "COUNTDOWN • ${recState.secondsRemaining}S"
+        is RecorderState.Recording -> "LIVE CAPTURE"
+        is RecorderState.Paused -> "CAPTURE PAUSED"
+        is RecorderState.Saving -> recState.statusText.uppercase()
+        is RecorderState.Error -> "CAPTURE ATTENTION"
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-            .testTag("home_screen"),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(extended.background)
+            .testTag("home_screen")
     ) {
-        Column(modifier = Modifier.widthIn(max = 600.dp)) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = stringResource(R.string.app_name).uppercase(),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val dotColor = when {
-                            recState is RecorderState.Recording -> extended.recordLive
-                            recState is RecorderState.Paused -> extended.warning
-                            allRequiredPermissionsGranted -> extended.success
-                            else -> MaterialTheme.colorScheme.error
-                        }
-                        val statusText = when (recState) {
-                            is RecorderState.Idle -> stringResource(R.string.home_ready)
-                            is RecorderState.Countdown -> "COUNTDOWN • ${recState.secondsRemaining}S"
-                            is RecorderState.Recording -> "LIVE CAPTURE"
-                            is RecorderState.Paused -> "CAPTURE PAUSED"
-                            is RecorderState.Saving -> "SAVING TO MOVIES/CAPTURA"
-                            is RecorderState.Error -> "CAPTURE ATTENTION"
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(dotColor)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = statusText,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
+        BrandTopBar(
+            title = stringResource(R.string.app_name),
+            subtitle = statusText,
+            showLogoMark = true,
+            actions = {
                 if (isNoOverlayMode) {
-                    Surface(
-                        shape = CircleShape,
-                        color = extended.secondaryAccent.copy(alpha = 0.14f),
-                        modifier = Modifier
-                            .border(1.dp, extended.secondaryAccent.copy(alpha = 0.5f), CircleShape)
-                            .testTag("home_no_overlay_badge")
+                    IconButton(
+                        onClick = onOpenPermissions,
+                        modifier = Modifier.testTag("home_no_overlay_badge")
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.NotificationsActive,
-                                contentDescription = "No-Overlay Mode active",
-                                tint = extended.secondaryAccent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "NO-OVERLAY",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = extended.secondaryAccent
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Outlined.NotificationsActive,
+                            contentDescription = "No-Overlay Mode active",
+                            tint = extended.textSecondary,
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
                 } else {
-                    Surface(
+                    IconButton(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onOpenOverlaySettings()
                         },
-                        shape = CircleShape,
-                        color = primary.copy(alpha = 0.14f),
+                        modifier = Modifier.testTag("home_hud_header_chip")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Layers,
+                            contentDescription = stringResource(R.string.overlay_settings_title),
+                            tint = extended.textSecondary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            }
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Column(modifier = Modifier.widthIn(max = 600.dp)) {
+                if (!allRequiredPermissionsGranted) {
+                    BrandCard(
+                        borderColor = extended.recordRed,
+                        onClick = onOpenPermissions,
                         modifier = Modifier
-                            .border(
-                                1.dp,
-                                Brush.linearGradient(extended.accentGradient),
-                                CircleShape
-                            )
-                            .testTag("home_hud_header_chip")
+                            .fillMaxWidth()
+                            .testTag("home_fix_permissions_banner")
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Filled.Layers,
-                                contentDescription = stringResource(R.string.overlay_settings_title),
-                                tint = primary,
-                                modifier = Modifier.size(18.dp)
+                                imageVector = Icons.Outlined.Warning,
+                                contentDescription = null,
+                                tint = extended.recordRed,
+                                modifier = Modifier.size(24.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = "HUD",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = primary
+                                text = stringResource(R.string.home_permissions_missing),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = extended.textPrimary
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-            }
 
-            if (!allRequiredPermissionsGranted) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Surface(
-                    onClick = onOpenPermissions,
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(
-                            1.dp,
-                            MaterialTheme.colorScheme.error.copy(alpha = 0.6f),
-                            MaterialTheme.shapes.medium
-                        )
-                        .testTag("home_fix_permissions_banner")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                if (recState is RecorderState.Recording && recState.isInternalAudioSilentWarning) {
+                    BrandCard(
+                        borderColor = extended.warning,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_internal_audio_warning")
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.home_permissions_missing),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    }
-                }
-            }
-
-            if (recState is RecorderState.Recording && recState.isInternalAudioSilentWarning) {
-                Spacer(modifier = Modifier.height(14.dp))
-                GlassSurfaceCard(modifier = Modifier.fillMaxWidth().testTag("home_internal_audio_warning")) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.VolumeOff,
-                            contentDescription = null,
-                            tint = extended.warning,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Internal game audio appears silent or blocked by this app.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
-
-            if (recState is RecorderState.Error) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.error, MaterialTheme.shapes.medium)
-                        .testTag("home_error_banner")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = recState.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = viewModel::clearError) {
-                            Text("Dismiss")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.VolumeOff,
+                                contentDescription = null,
+                                tint = extended.warning,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "Internal game audio appears silent or blocked by this app.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extended.textPrimary
+                            )
                         }
                     }
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-            }
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Hero Record Cockpit Card
-            GlassSurfaceCard(
-                shape = MaterialTheme.shapes.extraLarge,
-                highlightBorder = recState !is RecorderState.Idle,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                AnimatedContent(
-                    targetState = recState,
-                    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(160)) },
-                    label = "cockpit_state"
-                ) { state ->
-                    when (state) {
-                        is RecorderState.Idle,
-                        is RecorderState.Error -> {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 26.dp, horizontal = 20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                AnimatedGradientRecordButton(
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        if (!allRequiredPermissionsGranted) {
-                                            onOpenPermissions()
-                                        } else {
-                                            val mgr = context.getSystemService(MediaProjectionManager::class.java)
-                                            if (mgr != null) {
-                                                projectionLauncher.launch(mgr.createScreenCaptureIntent())
-                                            }
-                                        }
-                                    }
-                                )
-
-                                Spacer(modifier = Modifier.height(14.dp))
-
-                                Text(
-                                    text = stringResource(R.string.home_tap_to_record),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = uiState.effectiveSummary.compactLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = primary,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                if (recState is RecorderState.Error) {
+                    BrandCard(
+                        borderColor = extended.recordRed,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_error_banner")
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.Warning,
+                                contentDescription = null,
+                                tint = extended.recordRed,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = recState.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extended.textPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            BrandOutlinedButton(
+                                text = "Dismiss",
+                                onClick = viewModel::clearError
+                            )
                         }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
 
-                        is RecorderState.Countdown -> {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 36.dp, horizontal = 24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(124.dp)
-                                        .clip(CircleShape)
-                                        .background(primary.copy(alpha = 0.16f))
-                                        .border(2.dp, Brush.linearGradient(extended.accentGradient), CircleShape),
-                                    contentAlignment = Alignment.Center
+                // Center Hero Record Button + Presets
+                BrandCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 24.dp, horizontal = 16.dp)
+                ) {
+                    AnimatedContent(
+                        targetState = recState,
+                        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(160)) },
+                        label = "cockpit_state"
+                    ) { state ->
+                        when (state) {
+                            is RecorderState.Idle,
+                            is RecorderState.Error -> {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
+                                    BrandRecordButton(
+                                        isRecording = false,
+                                        isPaused = false,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            if (!allRequiredPermissionsGranted) {
+                                                onOpenPermissions()
+                                            } else {
+                                                val mgr = context.getSystemService(MediaProjectionManager::class.java)
+                                                if (mgr != null) {
+                                                    projectionLauncher.launch(mgr.createScreenCaptureIntent())
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("home_record_button")
+                                    )
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
                                     Text(
-                                        text = "${state.secondsRemaining}",
-                                        style = MaterialTheme.typography.displayLarge.copy(fontFamily = JetBrainsMonoFamily),
-                                        color = primary
+                                        text = stringResource(R.string.home_tap_to_record),
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = extended.textPrimary
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = uiState.effectiveSummary.compactLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = extended.textSecondary,
+                                        textAlign = TextAlign.Center
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(18.dp))
-                                Text(
-                                    text = "Starting ${state.activeGameName} capture...",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(14.dp))
-                                OutlinedButton(
-                                    onClick = viewModel::cancelCountdown,
-                                    modifier = Modifier.testTag("home_cancel_countdown_button")
-                                ) {
-                                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Cancel")
-                                }
                             }
-                        }
 
-                        is RecorderState.Recording,
-                        is RecorderState.Paused -> {
-                            val isPaused = state is RecorderState.Paused
-                            val elapsedMs = if (state is RecorderState.Paused) {
-                                state.elapsedMs
-                            } else {
-                                (state as RecorderState.Recording).elapsedMs
-                            }
-                            val accent = if (isPaused) extended.warning else extended.recordLive
-
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 30.dp, horizontal = 24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = formatTimer(elapsedMs),
-                                    style = MaterialTheme.typography.displayLarge.copy(fontFamily = JetBrainsMonoFamily),
-                                    color = accent,
-                                    modifier = Modifier.testTag("home_live_timer")
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = if (isPaused) "PAUSED • NO FRAME GAP" else "RECORDING IN PROGRESS",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(24.dp))
-                                Row(
+                            is RecorderState.Countdown -> {
+                                Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            if (isPaused) viewModel.resumeRecording()
-                                            else viewModel.pauseRecording()
-                                        },
-                                        shape = MaterialTheme.shapes.medium,
+                                    Box(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .height(52.dp)
-                                            .testTag("home_pause_resume_button")
+                                            .size(112.dp)
+                                            .clip(CircleShape)
+                                            .background(extended.surface)
+                                            .border(2.dp, extended.primaryGradient, CircleShape),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
+                                        Text(
+                                            text = "${state.secondsRemaining}",
+                                            style = MaterialTheme.typography.displayLarge.asTabularNumeric().copy(
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = extended.gradientStart
                                         )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(if (isPaused) "Resume" else "Pause")
                                     }
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Text(
+                                        text = "Starting ${state.activeGameName} capture...",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = extended.textPrimary
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    BrandOutlinedButton(
+                                        text = "Cancel",
+                                        icon = Icons.Outlined.Close,
+                                        onClick = viewModel::cancelCountdown,
+                                        modifier = Modifier.testTag("home_cancel_countdown_button")
+                                    )
+                                }
+                            }
 
-                                    Button(
+                            is RecorderState.Recording,
+                            is RecorderState.Paused -> {
+                                val isPaused = state is RecorderState.Paused
+                                val elapsedMs = if (state is RecorderState.Paused) {
+                                    state.elapsedMs
+                                } else {
+                                    (state as RecorderState.Recording).elapsedMs
+                                }
+                                val accent = if (isPaused) extended.warning else extended.recordRed
+
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    BrandRecordButton(
+                                        isRecording = true,
+                                        isPaused = isPaused,
                                         onClick = viewModel::stopRecording,
-                                        shape = MaterialTheme.shapes.medium,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = extended.recordLive,
-                                            contentColor = MaterialTheme.colorScheme.onError
+                                        size = 96.dp
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Text(
+                                        text = formatTimer(elapsedMs),
+                                        style = MaterialTheme.typography.displayLarge.asTabularNumeric().copy(
+                                            fontWeight = FontWeight.Bold
                                         ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(52.dp)
-                                            .testTag("home_stop_button")
+                                        color = accent,
+                                        modifier = Modifier.testTag("home_live_timer")
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = if (isPaused) "PAUSED • NO FRAME GAP" else "RECORDING IN PROGRESS",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = extended.textSecondary
+                                    )
+                                    Spacer(modifier = Modifier.height(20.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        Icon(Icons.Filled.Stop, contentDescription = null, modifier = Modifier.size(20.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Stop")
+                                        BrandOutlinedButton(
+                                            text = if (isPaused) "Resume" else "Pause",
+                                            icon = if (isPaused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+                                            onClick = {
+                                                if (isPaused) viewModel.resumeRecording()
+                                                else viewModel.pauseRecording()
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("home_pause_resume_button")
+                                        )
+                                        BrandButton(
+                                            text = "Stop",
+                                            icon = Icons.Outlined.Stop,
+                                            destructive = true,
+                                            onClick = viewModel::stopRecording,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("home_stop_button")
+                                        )
                                     }
                                 }
                             }
-                        }
 
-                        is RecorderState.Saving -> {
-                            Column(
+                            is RecorderState.Saving -> {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    BrandLoadingView(message = state.statusText)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "Finalizing video & audio tracks to Movies/Captura…",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = extended.textSecondary,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Preset Chips directly below record button
+                BrandSectionHeader(title = stringResource(R.string.home_quick_presets))
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(end = 8.dp)
+                ) {
+                    items(uiState.supportedPresets, key = { it.id }) { preset ->
+                        val isSelected = settings.resolution == preset.resolution &&
+                            settings.fps == preset.fps &&
+                            settings.codec == preset.codec
+                        BrandChip(
+                            label = "${preset.title} • ${preset.resolution.label}/${preset.fps}",
+                            selected = isSelected,
+                            enabled = canEditSettings,
+                            onClick = { viewModel.applyPreset(preset) },
+                            modifier = Modifier.testTag("preset_chip_${preset.id}")
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Last Recording Card
+                BrandSectionHeader(title = stringResource(R.string.home_last_recording))
+                Spacer(modifier = Modifier.height(8.dp))
+                val lastClip = uiState.lastRecording
+                if (lastClip == null) {
+                    BrandEmptyState(
+                        title = "No Captures Yet",
+                        subtitle = "Press the capture button above to save your first clip to Movies/Captura.",
+                        icon = Icons.Outlined.VideoLibrary
+                    )
+                } else {
+                    BrandCard(
+                        onClick = { onOpenPlayer(lastClip.id) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_last_recording_card")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 48.dp, horizontal = 24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(extended.surface)
+                                    .border(1.dp, extended.cardBorder, CircleShape),
+                                contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(color = primary)
-                                Spacer(modifier = Modifier.height(16.dp))
+                                Icon(
+                                    imageVector = Icons.Outlined.PlayArrow,
+                                    contentDescription = "Play ${lastClip.title}",
+                                    tint = extended.gradientStart,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Saving to Movies/Captura...",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    text = lastClip.title,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = extended.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${lastClip.width}x${lastClip.height} • ${lastClip.fps} FPS • ${formatTimer(lastClip.durationMs)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = extended.textSecondary,
+                                    maxLines = 1
+                                )
+                            }
+                            IconButton(
+                                onClick = { onOpenEditor(lastClip.id) },
+                                modifier = Modifier.testTag("home_last_recording_edit_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = "Edit ${lastClip.title}",
+                                    tint = extended.textSecondary,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
-            // Live Effective Output Summary Card
-            EffectiveOutputCard(summary = uiState.effectiveSummary)
+                EffectiveOutputCard(summary = uiState.effectiveSummary)
 
-            Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
-            // Quick Quality Presets
-            Text(
-                text = stringResource(R.string.home_quick_presets),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(modifier = Modifier.height(10.dp))
+                BrandSectionHeader(title = "Manual Recording Settings")
+                Spacer(modifier = Modifier.height(8.dp))
+                BrandCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_manual_settings_card")
+                ) {
+                    VideoManualControls(
+                        settings = settings,
+                        capabilities = uiState.capabilities,
+                        summary = uiState.effectiveSummary,
+                        enabled = canEditSettings,
+                        onResolutionSelected = viewModel::setResolutionTier,
+                        onCustomResolutionApplied = viewModel::setCustomResolution,
+                        onFpsSelected = viewModel::setTargetFps,
+                        onBitrateChange = viewModel::setBitrateMbps,
+                        onBitrateModeSelected = viewModel::setBitrateMode,
+                        onOrientationSelected = viewModel::setOrientation,
+                        onCodecSelected = viewModel::setVideoCodec
+                    )
+                }
 
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(end = 8.dp)
-            ) {
-                items(uiState.supportedPresets, key = { it.id }) { preset ->
-                    val isSelected = settings.resolution == preset.resolution &&
-                        settings.fps == preset.fps &&
-                        settings.codec == preset.codec
-                    GlassSurfaceCard(
-                        highlightBorder = isSelected,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier
-                            .width(156.dp)
-                            .clip(MaterialTheme.shapes.medium)
-                            .clickable(enabled = canEditSettings) {
-                                viewModel.applyPreset(preset)
-                            }
-                            .testTag("preset_chip_${preset.id}")
+                Spacer(modifier = Modifier.height(24.dp))
+
+                BrandSectionHeader(title = "Audio & Facecam")
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AudioSourceMode.entries.forEach { mode ->
+                        BrandChip(
+                            selected = settings.audioSourceMode == mode,
+                            enabled = canEditSettings,
+                            onClick = { viewModel.setAudioSourceMode(mode) },
+                            label = mode.label,
+                            modifier = Modifier.testTag("audio_mode_${mode.name.lowercase()}")
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                BrandCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                        Icon(
+                            imageVector = Icons.Outlined.Videocam,
+                            contentDescription = null,
+                            tint = extended.textSecondary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = preset.title,
+                                text = "Facecam Capture",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = if (isSelected) primary else MaterialTheme.colorScheme.onSurface
+                                color = extended.textPrimary
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "${preset.resolution.label} • ${preset.fps} FPS",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = if (isNoOverlayMode) {
+                                    "Composited into recorded video only"
+                                } else {
+                                    "Composited into recording • corner ${settings.facecamCorner.label}"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extended.textSecondary
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                        }
+                        BrandSwitch(
+                            checked = settings.facecamEnabled,
+                            enabled = canEditSettings,
+                            onCheckedChange = { enable ->
+                                if (enable) {
+                                    val hasCam = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.CAMERA
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (hasCam) {
+                                        viewModel.setFacecamEnabled(true)
+                                    } else {
+                                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                    }
+                                } else {
+                                    viewModel.setFacecamEnabled(false)
+                                }
+                            },
+                            modifier = Modifier.testTag("home_facecam_switch")
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CapabilityPill(
+                        icon = Icons.Outlined.HighQuality,
+                        label = "${uiState.capabilities.maxDisplayRefreshHz}Hz",
+                        modifier = Modifier.weight(1f)
+                    )
+                    CapabilityPill(
+                        icon = Icons.Outlined.GraphicEq,
+                        label = settings.audioSourceMode.label,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CapabilityPill(
+                        icon = Icons.Outlined.Layers,
+                        label = if (VideoCodec.H265 in uiState.capabilities.supportedCodecs) "HEVC" else "H.264",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (isNoOverlayMode) {
+                    BrandCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_no_overlay_alternatives_card")
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "${preset.codec.label} • ${preset.bitrateMbps.toInt()} Mbps",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "No-Overlay Controls Active",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = extended.textPrimary
+                            )
+                            Text(
+                                text = "Use the notification bar (Start / Pause / Stop), Quick Settings tile, Shake-to-Stop, or the Start button above.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extended.textSecondary
                             )
                         }
                     }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Full Manual Recording Settings right on Home
-            Text(
-                text = "Manual Recording Settings",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            GlassSurfaceCard(modifier = Modifier.fillMaxWidth().testTag("home_manual_settings_card")) {
-                VideoManualControls(
-                    settings = settings,
-                    capabilities = uiState.capabilities,
-                    summary = uiState.effectiveSummary,
-                    enabled = canEditSettings,
-                    onResolutionSelected = viewModel::setResolutionTier,
-                    onCustomResolutionApplied = viewModel::setCustomResolution,
-                    onFpsSelected = viewModel::setTargetFps,
-                    onBitrateChange = viewModel::setBitrateMbps,
-                    onBitrateModeSelected = viewModel::setBitrateMode,
-                    onOrientationSelected = viewModel::setOrientation,
-                    onCodecSelected = viewModel::setVideoCodec,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Audio Source & Facecam (Recording-only compatible)
-            Text(
-                text = "Audio & Facecam",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                AudioSourceMode.entries.forEach { mode ->
-                    FilterChip(
-                        selected = settings.audioSourceMode == mode,
-                        onClick = {
-                            if (canEditSettings) viewModel.setAudioSourceMode(mode)
-                        },
-                        label = { Text(mode.label, style = MaterialTheme.typography.labelLarge) },
-                        modifier = Modifier.testTag("audio_mode_${mode.name.lowercase()}")
+                } else {
+                    BrandOutlinedButton(
+                        text = "Customize Floating HUD & Shake Stop",
+                        icon = Icons.Outlined.Layers,
+                        onClick = onOpenOverlaySettings,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_floating_hud_button")
                     )
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            GlassSurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Videocam,
-                        contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Facecam Capture", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            text = if (isNoOverlayMode) {
-                                "Composited into recorded video only (no preview window)"
-                            } else {
-                                "Composited into recording • corner ${settings.facecamCorner.label}"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = settings.facecamEnabled,
-                        enabled = canEditSettings,
-                        onCheckedChange = { enable ->
-                            if (enable) {
-                                val hasCam = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.CAMERA
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (hasCam) {
-                                    viewModel.setFacecamEnabled(true)
-                                } else {
-                                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                                }
-                            } else {
-                                viewModel.setFacecamEnabled(false)
-                            }
-                        },
-                        modifier = Modifier.testTag("home_facecam_switch")
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                CapabilityPill(
-                    icon = Icons.Filled.HighQuality,
-                    label = "${uiState.capabilities.maxDisplayRefreshHz}Hz Screen",
-                    modifier = Modifier.weight(1f)
-                )
-                CapabilityPill(
-                    icon = Icons.Filled.GraphicEq,
-                    label = settings.audioSourceMode.label,
-                    modifier = Modifier.weight(1f)
-                )
-                CapabilityPill(
-                    icon = Icons.Filled.Layers,
-                    label = if (VideoCodec.H265 in uiState.capabilities.supportedCodecs) "HEVC Ready" else "H.264 Ready",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            if (isNoOverlayMode) {
-                GlassSurfaceCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("home_no_overlay_alternatives_card")
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "No-Overlay Controls Active",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = extended.secondaryAccent
-                        )
-                        Text(
-                            text = "Use the ongoing notification bar (Start / Pause / Stop), Quick Settings tile, Shake-to-Stop, or the Start button above. Floating HUD is automatically hidden.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else {
-                OutlinedButton(
-                    onClick = onOpenOverlaySettings,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("home_floating_hud_button")
-                ) {
-                    Icon(Icons.Filled.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Customize Floating HUD & Shake Stop")
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -745,29 +700,29 @@ private fun CapabilityPill(
     label: String,
     modifier: Modifier = Modifier
 ) {
-    GlassSurfaceCard(
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier
+    val extended = LocalCapturaColors.current
+    BrandCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp)
+                tint = extended.textSecondary,
+                modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                color = extended.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

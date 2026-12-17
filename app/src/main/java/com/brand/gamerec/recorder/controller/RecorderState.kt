@@ -21,7 +21,9 @@ sealed interface RecorderState {
         val activeGameName: String
     ) : RecorderState
 
-    data object Saving : RecorderState
+    data class Saving(
+        val statusText: String = "Saving…"
+    ) : RecorderState
 
     data class Error(
         val message: String,

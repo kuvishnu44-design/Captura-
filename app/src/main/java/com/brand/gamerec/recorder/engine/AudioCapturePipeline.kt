@@ -157,26 +157,51 @@ class AudioCapturePipeline(
         )
     }
 
-    fun stopAndRelease() {
+    /**
+     * Step 1: Signal the capture loop to stop reading new PCM and queue EOS to audio encoder(s).
+     */
+    fun signalEndOfStream() {
+        Log.i(TAG, "Step 1: Signaling audio pipeline EOS")
         running.set(false)
-        runCatching { audioThread?.join(1500L) }
+        runCatching { internalRecord?.stop() }
+        runCatching { micRecord?.stop() }
+    }
+
+    /**
+     * Steps 2 & 3: Wait for audio encoders to drain until BUFFER_FLAG_END_OF_STREAM,
+     * then stop and release all AudioRecord instances and MediaCodec encoders.
+     */
+    fun awaitDrainAndReleaseCodecs() {
+        Log.i(TAG, "Step 2: Waiting for audio encoders to drain until BUFFER_FLAG_END_OF_STREAM")
+        runCatching { audioThread?.join(EOS_JOIN_TIMEOUT_MS) }
+            .onFailure { Log.w(TAG, "Audio thread join interrupted", it) }
         audioThread = null
 
+        Log.i(TAG, "Step 3: Stopping and releasing audio records & AAC codecs")
         releaseRecords()
 
         runCatching { primaryCodec?.stop() }
+            .onFailure { Log.w(TAG, "Primary audio codec.stop() warning", it) }
         runCatching { primaryCodec?.release() }
+            .onFailure { Log.w(TAG, "Primary audio codec.release() warning", it) }
         primaryCodec = null
 
         runCatching { secondaryMicCodec?.stop() }
+            .onFailure { Log.w(TAG, "Secondary mic codec.stop() warning", it) }
         runCatching { secondaryMicCodec?.release() }
+            .onFailure { Log.w(TAG, "Secondary mic codec.release() warning", it) }
         secondaryMicCodec = null
 
         if (lastReportedWarning) {
             onSilenceWarningChanged(false)
             lastReportedWarning = false
         }
-        Log.i(TAG, "Audio pipeline stopped and released")
+        Log.i(TAG, "Step 3: Audio pipeline stopped and released")
+    }
+
+    fun stopAndRelease() {
+        signalEndOfStream()
+        awaitDrainAndReleaseCodecs()
     }
 
     private fun createAacEncoder(languageTag: String): MediaCodec? {
@@ -332,15 +357,19 @@ class AudioCapturePipeline(
     }
 
     private fun queueEos(encoder: MediaCodec) {
-        val eosIndex = encoder.dequeueInputBuffer(10_000L)
+        val eosIndex = runCatching { encoder.dequeueInputBuffer(15_000L) }.getOrDefault(-1)
         if (eosIndex >= 0) {
-            encoder.queueInputBuffer(
-                eosIndex,
-                0,
-                0,
-                clock.elapsedActiveUs(),
-                MediaCodec.BUFFER_FLAG_END_OF_STREAM
-            )
+            runCatching {
+                encoder.queueInputBuffer(
+                    eosIndex,
+                    0,
+                    0,
+                    clock.elapsedActiveUs(),
+                    MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                )
+            }.onFailure { Log.w(TAG, "queueEos failed", it) }
+        } else {
+            Log.w(TAG, "Could not dequeue audio input buffer for EOS within 15ms")
         }
     }
 
@@ -350,10 +379,17 @@ class AudioCapturePipeline(
         trackSlot: Int,
         endOfStream: Boolean
     ) {
+        val deadlineNs = if (endOfStream) System.nanoTime() + EOS_DRAIN_DEADLINE_NS else 0L
         while (true) {
+            if (endOfStream && System.nanoTime() > deadlineNs) {
+                Log.w(TAG, "Step 2: Audio trackSlot=$trackSlot EOS drain deadline reached")
+                break
+            }
             val outIndex = encoder.dequeueOutputBuffer(bufferInfo, if (endOfStream) 10_000L else 0L)
             when {
-                outIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> if (!endOfStream) break
+                outIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                    if (!endOfStream) break
+                }
                 outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     muxerCoordinator.addAudioTrack(encoder.outputFormat, trackSlot = trackSlot)
                 }
@@ -366,7 +402,12 @@ class AudioCapturePipeline(
                         muxerCoordinator.writeAudioSample(outBuf, bufferInfo, trackSlot = trackSlot)
                     }
                     encoder.releaseOutputBuffer(outIndex, false)
-                    if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
+                    if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                        if (endOfStream) {
+                            Log.i(TAG, "Step 2: Audio trackSlot=$trackSlot BUFFER_FLAG_END_OF_STREAM observed")
+                        }
+                        break
+                    }
                 }
                 else -> break
             }
@@ -396,5 +437,7 @@ class AudioCapturePipeline(
         const val CHANNEL_COUNT = 2
         const val AAC_BITRATE_BPS = 128_000
         const val FRAME_BYTES = 4096
+        const val EOS_JOIN_TIMEOUT_MS = 4_500L
+        const val EOS_DRAIN_DEADLINE_NS = 3_500_000_000L
     }
 }

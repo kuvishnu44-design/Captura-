@@ -35,7 +35,7 @@ enum class AccentPreset(
     val secondaryHex: Long,
     val prefersAmoled: Boolean = false
 ) {
-    NEON_CYBER("Neon Cyber", 0xFF00F0FF, 0xFFFF00E5),
+    NEON_CYBER("Neon Cyber", 0xFF00E5FF, 0xFF7C4DFF),
     TOXIC_GREEN("Toxic Green", 0xFF39FF14, 0xFF00E5A3),
     CRIMSON_ESPORTS("Crimson Esports", 0xFFFF2A55, 0xFFFF7A00),
     SUNSET_GRADIENT("Sunset Gradient", 0xFFFF6B35, 0xFFFF2E93),
@@ -43,7 +43,7 @@ enum class AccentPreset(
     PURPLE_HAZE("Purple Haze", 0xFFA855F7, 0xFFEC4899),
     GOLD_ELITE("Gold Elite", 0xFFFFC300, 0xFFFF7700),
     STEALTH_AMOLED("Stealth AMOLED", 0xFF22D3EE, 0xFF64748B, prefersAmoled = true),
-    CUSTOM("Custom Dual", 0xFF00F0FF, 0xFFA855F7);
+    CUSTOM("Custom Dual", 0xFF00E5FF, 0xFF7C4DFF);
 
     val color: Color get() = Color(colorHex)
     val secondaryColor: Color get() = Color(secondaryHex)
@@ -65,11 +65,12 @@ enum class AccentPreset(
 }
 
 enum class FontChoice(val label: String) {
-    CHAKRA_PETCH("Chakra Petch"),
-    ORBITRON("Orbitron"),
-    RAJDHANI("Rajdhani"),
-    SPACE_GROTESK("Space Grotesk"),
+    SORA("Sora Studio"),
     PLUS_JAKARTA_SANS("Jakarta Clean"),
+    SPACE_GROTESK("Space Grotesk"),
+    CHAKRA_PETCH("Chakra Petch"),
+    RAJDHANI("Rajdhani"),
+    ORBITRON("Orbitron"),
     JETBRAINS_MONO("JetBrains Mono")
 }
 
@@ -187,7 +188,7 @@ data class ThemeConfig(
     val accentPreset: AccentPreset = AccentPreset.NEON_CYBER,
     val customAccentHex: Long = AccentPreset.NEON_CYBER.colorHex,
     val customSecondaryHex: Long = AccentPreset.NEON_CYBER.secondaryHex,
-    val fontChoice: FontChoice = FontChoice.CHAKRA_PETCH,
+    val fontChoice: FontChoice = FontChoice.SORA,
     val appIcon: AppIconOption = AppIconOption.DEFAULT
 ) {
     val activeAccentColor: Color
@@ -664,7 +665,7 @@ class SettingsRepository @Inject constructor(
 
         val font = prefs[Keys.FONT_CHOICE]?.let { name ->
             FontChoice.entries.firstOrNull { it.name == name }
-        } ?: FontChoice.CHAKRA_PETCH
+        } ?: FontChoice.SORA
 
         val appIcon = prefs[Keys.APP_ICON]?.let { name ->
             AppIconOption.entries.firstOrNull { it.name == name }

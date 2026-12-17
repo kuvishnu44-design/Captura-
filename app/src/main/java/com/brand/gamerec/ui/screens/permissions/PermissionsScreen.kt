@@ -5,12 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,37 +32,28 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
@@ -79,7 +66,13 @@ import com.brand.gamerec.R
 import com.brand.gamerec.core.permissions.PermissionGrantStatus
 import com.brand.gamerec.core.permissions.PermissionState
 import com.brand.gamerec.core.permissions.PermissionStep
+import com.brand.gamerec.ui.theme.BrandButton
+import com.brand.gamerec.ui.theme.BrandCard
+import com.brand.gamerec.ui.theme.BrandChip
+import com.brand.gamerec.ui.theme.BrandOutlinedButton
+import com.brand.gamerec.ui.theme.BrandTopBar
 import com.brand.gamerec.ui.theme.LocalCapturaColors
+import com.brand.gamerec.ui.theme.asTabularNumeric
 
 @Composable
 fun PermissionsScreen(
@@ -92,6 +85,7 @@ fun PermissionsScreen(
     val context = LocalContext.current
     val activity = context as? Activity
     val lifecycleOwner = LocalLifecycleOwner.current
+    val extended = LocalCapturaColors.current
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -122,61 +116,39 @@ fun PermissionsScreen(
         )
     }
 
-    val primary = MaterialTheme.colorScheme.primary
+    val stepText = when (val s = uiState) {
+        is PermissionStepUiState.StepActive -> "${s.stepIndex + 1} / ${s.totalSteps}"
+        is PermissionStepUiState.AllSet -> "${s.totalSteps} / ${s.totalSteps}"
+    }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .background(extended.background)
             .testTag("permissions_screen")
     ) {
+        BrandTopBar(
+            title = stringResource(R.string.perm_header),
+            onNavigateBack = if (fromSettings) onNavigateBack else null,
+            actions = {
+                Text(
+                    text = stepText,
+                    style = MaterialTheme.typography.labelLarge.asTabularNumeric(),
+                    color = extended.textSecondary,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+            }
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 600.dp)
-                .align(Alignment.Center)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .align(Alignment.CenterHorizontally)
+                .windowInsetsPadding(WindowInsets(0, 0, 0, 0))
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (fromSettings) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier.testTag("permissions_back_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.perm_header).uppercase(),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = primary
-                    )
-                }
-
-                val stepText = when (val s = uiState) {
-                    is PermissionStepUiState.StepActive -> "${s.stepIndex + 1} / ${s.totalSteps}"
-                    is PermissionStepUiState.AllSet -> "${s.totalSteps} / ${s.totalSteps}"
-                }
-                Text(
-                    text = stepText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            // Progress Dots
             val totalDots = when (val s = uiState) {
                 is PermissionStepUiState.StepActive -> s.totalSteps + 1
                 is PermissionStepUiState.AllSet -> s.totalSteps + 1
@@ -189,7 +161,7 @@ fun PermissionsScreen(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = 18.dp)
+                modifier = Modifier.padding(vertical = 8.dp)
             ) {
                 repeat(totalDots) { idx ->
                     val isSelected = idx == activeDot
@@ -199,9 +171,9 @@ fun PermissionsScreen(
                         label = "perm_dot_w"
                     )
                     val color = when {
-                        isSelected -> primary
-                        isPassed -> primary.copy(alpha = 0.55f)
-                        else -> MaterialTheme.colorScheme.outline
+                        isSelected -> extended.gradientStart
+                        isPassed -> extended.gradientStart.copy(alpha = 0.55f)
+                        else -> extended.cardBorder
                     }
                     Box(
                         modifier = Modifier
@@ -213,7 +185,6 @@ fun PermissionsScreen(
                 }
             }
 
-            // Step Content
             AnimatedContent(
                 targetState = uiState,
                 transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
@@ -278,33 +249,24 @@ fun PermissionsScreen(
                 }
             }
 
-            // MediaProjection runtime-only compliance note
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            BrandCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant,
-                        MaterialTheme.shapes.medium
-                    )
+                    .windowInsetsPadding(WindowInsets.safeDrawing.let { WindowInsets(0, 0, 0, 0) }),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Filled.Info,
+                        imageVector = Icons.Outlined.Info,
                         contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(16.dp)
+                        tint = extended.textSecondary,
+                        modifier = Modifier.size(24.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = stringResource(R.string.perm_projection_note),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = extended.textSecondary
                     )
                 }
             }
@@ -322,42 +284,31 @@ private fun PermissionStepCard(
     onSkipClick: () -> Unit,
     onContinueIfGranted: () -> Unit
 ) {
-    val primary = MaterialTheme.colorScheme.primary
     val extended = LocalCapturaColors.current
-    val transition = rememberInfiniteTransition(label = "perm_icon_pulse")
-    val iconScale by transition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1100, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "icon_scale"
-    )
 
     val (icon, titleRes, reasonRes) = when (step) {
         PermissionStep.RECORD_AUDIO -> Triple(
-            Icons.Filled.Mic,
+            Icons.Outlined.Mic,
             R.string.perm_audio_title,
             R.string.perm_audio_reason
         )
         PermissionStep.POST_NOTIFICATIONS -> Triple(
-            Icons.Filled.NotificationsActive,
+            Icons.Outlined.NotificationsActive,
             R.string.perm_notif_title,
             R.string.perm_notif_reason
         )
         PermissionStep.SYSTEM_ALERT_WINDOW -> Triple(
-            Icons.Filled.Layers,
+            Icons.Outlined.Layers,
             R.string.perm_overlay_title,
             R.string.perm_overlay_reason
         )
         PermissionStep.CAMERA -> Triple(
-            Icons.Filled.Videocam,
+            Icons.Outlined.Videocam,
             R.string.perm_camera_title,
             R.string.perm_camera_reason
         )
         PermissionStep.BATTERY_OPTIMIZATION -> Triple(
-            Icons.Filled.BatteryChargingFull,
+            Icons.Outlined.BatteryChargingFull,
             R.string.perm_battery_title,
             R.string.perm_battery_reason
         )
@@ -370,155 +321,111 @@ private fun PermissionStepCard(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(primary.copy(alpha = 0.55f), MaterialTheme.colorScheme.outlineVariant)
-                    ),
-                    shape = MaterialTheme.shapes.extraLarge
-                )
+        BrandCard(
+            modifier = Modifier.fillMaxWidth(),
+            borderColor = if (status == PermissionGrantStatus.Granted) extended.success else null,
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 28.dp)
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 30.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (status == PermissionGrantStatus.Granted) {
-                        extended.success.copy(alpha = 0.16f)
-                    } else {
-                        primary.copy(alpha = 0.14f)
-                    }
-                ) {
-                    Text(
-                        text = stringResource(
-                            when {
-                                status == PermissionGrantStatus.Granted -> R.string.perm_granted_badge
-                                step.isOptional -> R.string.perm_optional_badge
-                                else -> R.string.perm_required_badge
-                            }
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (status == PermissionGrantStatus.Granted) extended.success else primary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
-                }
+                BrandChip(
+                    label = stringResource(
+                        when {
+                            status == PermissionGrantStatus.Granted -> R.string.perm_granted_badge
+                            step.isOptional -> R.string.perm_optional_badge
+                            else -> R.string.perm_required_badge
+                        }
+                    ),
+                    selected = status == PermissionGrantStatus.Granted,
+                    onClick = {}
+                )
 
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Box(
                     modifier = Modifier
-                        .size(104.dp)
-                        .scale(iconScale)
+                        .size(88.dp)
                         .clip(CircleShape)
-                        .background(primary.copy(alpha = 0.14f))
-                        .border(1.5.dp, primary.copy(alpha = 0.7f), CircleShape),
+                        .background(extended.surface)
+                        .border(1.dp, extended.cardBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = stringResource(titleRes),
-                        tint = primary,
-                        modifier = Modifier.size(46.dp)
+                        tint = if (status == PermissionGrantStatus.Granted) extended.success else extended.gradientStart,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Text(
+                    text = stringResource(titleRes),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = extended.textPrimary,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = stringResource(reasonRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extended.textSecondary,
+                    textAlign = TextAlign.Center
+                )
+
+                if (status == PermissionGrantStatus.PermanentlyDenied) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Permission was previously denied. Enable it in App Settings to continue.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = extended.recordRed,
+                        textAlign = TextAlign.Center
                     )
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                Text(
-                    text = stringResource(titleRes),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = stringResource(reasonRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-
-                if (status == PermissionGrantStatus.PermanentlyDenied) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = "Permission was previously denied. Enable it in App Settings to continue.",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(28.dp))
-
                 if (status == PermissionGrantStatus.Granted) {
-                    Button(
+                    BrandButton(
+                        text = stringResource(R.string.perm_continue),
                         onClick = onContinueIfGranted,
-                        shape = MaterialTheme.shapes.medium,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = extended.success,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
                             .testTag("perm_continue_button_${step.name.lowercase()}")
-                    ) {
-                        Text(
-                            text = stringResource(R.string.perm_continue),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
+                    )
                 } else {
-                    Button(
-                        onClick = onAllowClick,
-                        shape = MaterialTheme.shapes.medium,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                    BrandButton(
+                        text = stringResource(
+                            if (status == PermissionGrantStatus.PermanentlyDenied ||
+                                step == PermissionStep.SYSTEM_ALERT_WINDOW
+                            ) {
+                                R.string.perm_open_settings
+                            } else {
+                                R.string.perm_allow
+                            }
                         ),
+                        onClick = onAllowClick,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
                             .testTag("perm_allow_button_${step.name.lowercase()}")
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (status == PermissionGrantStatus.PermanentlyDenied ||
-                                    step == PermissionStep.SYSTEM_ALERT_WINDOW
-                                ) {
-                                    R.string.perm_open_settings
-                                } else {
-                                    R.string.perm_allow
-                                }
-                            ),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
+                    )
 
                     if (step.isOptional) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        TextButton(
+                        Spacer(modifier = Modifier.height(8.dp))
+                        BrandOutlinedButton(
+                            text = stringResource(R.string.perm_skip),
                             onClick = onSkipClick,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
                                 .testTag("perm_skip_button_${step.name.lowercase()}")
-                        ) {
-                            Text(
-                                text = stringResource(R.string.perm_skip),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
+                        )
                     }
                 }
             }
@@ -532,7 +439,6 @@ private fun AllSetCard(
     onEnterStudio: () -> Unit,
     onReviewRevoked: () -> Unit
 ) {
-    val primary = MaterialTheme.colorScheme.primary
     val extended = LocalCapturaColors.current
     val ready = permissionState.allRequiredGranted
 
@@ -543,47 +449,39 @@ private fun AllSetCard(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(
-                    1.dp,
-                    if (ready) extended.success.copy(alpha = 0.6f) else MaterialTheme.colorScheme.error,
-                    MaterialTheme.shapes.extraLarge
-                )
+        BrandCard(
+            modifier = Modifier.fillMaxWidth(),
+            borderColor = if (ready) extended.success else extended.recordRed,
+            contentPadding = PaddingValues(24.dp)
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
-                        .size(88.dp)
+                        .size(80.dp)
                         .clip(CircleShape)
-                        .background(
-                            (if (ready) extended.success else MaterialTheme.colorScheme.error)
-                                .copy(alpha = 0.16f)
-                        ),
+                        .background(extended.surface)
+                        .border(1.dp, extended.cardBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (ready) Icons.Filled.Verified else Icons.Filled.Security,
+                        imageVector = if (ready) Icons.Outlined.Verified else Icons.Outlined.Security,
                         contentDescription = null,
-                        tint = if (ready) extended.success else MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(44.dp)
+                        tint = if (ready) extended.success else extended.recordRed,
+                        modifier = Modifier.size(36.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = stringResource(R.string.perm_all_set_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = extended.textPrimary,
                     textAlign = TextAlign.Center
                 )
 
@@ -592,11 +490,11 @@ private fun AllSetCard(
                 Text(
                     text = stringResource(R.string.perm_all_set_body),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = extended.textSecondary,
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -620,37 +518,21 @@ private fun AllSetCard(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 if (ready) {
-                    Button(
+                    BrandButton(
+                        text = stringResource(R.string.perm_enter_studio),
                         onClick = onEnterStudio,
-                        shape = MaterialTheme.shapes.medium,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
                             .testTag("permissions_enter_studio_button")
-                    ) {
-                        Text(
-                            text = stringResource(R.string.perm_enter_studio),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
+                    )
                 } else {
-                    OutlinedButton(
+                    BrandOutlinedButton(
+                        text = "Grant Required Permissions",
                         onClick = onReviewRevoked,
-                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
                             .testTag("permissions_review_button")
-                    ) {
-                        Text(
-                            text = "Grant Required Permissions",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
+                    )
                 }
             }
         }
@@ -673,20 +555,20 @@ private fun PermissionSummaryRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = extended.textPrimary
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = Icons.Filled.CheckCircle,
+                imageVector = Icons.Outlined.CheckCircle,
                 contentDescription = null,
-                tint = if (isGranted) extended.success else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
+                tint = if (isGranted) extended.success else extended.textSecondary,
+                modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = customActiveText ?: if (isGranted) "Active" else "Skipped",
                 style = MaterialTheme.typography.labelMedium,
-                color = if (isGranted) extended.success else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (isGranted) extended.success else extended.textSecondary
             )
         }
     }

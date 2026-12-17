@@ -536,7 +536,8 @@ private fun BubbleWithTimer(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = JetBrainsMonoFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp
+                                fontSize = 10.sp,
+                                fontFeatureSettings = "tnum"
                             ),
                             color = statusColor,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -550,7 +551,8 @@ private fun BubbleWithTimer(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = JetBrainsMonoFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            fontFeatureSettings = "tnum"
                         ),
                         color = statusColor
                     )
@@ -576,7 +578,8 @@ private fun BubbleCoreGlyph(
                 text = "${recorderState.secondsRemaining}",
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = JetBrainsMonoFamily,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
                 ),
                 color = statusColor
             )

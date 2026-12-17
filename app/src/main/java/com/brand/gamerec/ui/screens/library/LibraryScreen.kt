@@ -31,53 +31,43 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DriveFileMove
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.GifBox
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Compress
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.GifBox
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,8 +102,19 @@ import com.brand.gamerec.data.repository.LibraryFilter
 import com.brand.gamerec.data.repository.LibrarySort
 import com.brand.gamerec.data.repository.StorageSummary
 import com.brand.gamerec.recorder.trim.TrimExportMode
-import com.brand.gamerec.ui.theme.JetBrainsMonoFamily
+import com.brand.gamerec.ui.theme.BrandButton
+import com.brand.gamerec.ui.theme.BrandButtonShape
+import com.brand.gamerec.ui.theme.BrandCard
+import com.brand.gamerec.ui.theme.BrandCardShape
+import com.brand.gamerec.ui.theme.BrandChip
+import com.brand.gamerec.ui.theme.BrandDivider
+import com.brand.gamerec.ui.theme.BrandEmptyState
+import com.brand.gamerec.ui.theme.BrandOutlinedButton
+import com.brand.gamerec.ui.theme.BrandProgressBar
+import com.brand.gamerec.ui.theme.BrandTextField
+import com.brand.gamerec.ui.theme.BrandTopBar
 import com.brand.gamerec.ui.theme.LocalCapturaColors
+import com.brand.gamerec.ui.theme.asTabularNumeric
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -130,6 +131,7 @@ fun LibraryScreen(
     val pagingItems = viewModel.pagedItems.collectAsLazyPagingItems()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val extended = LocalCapturaColors.current
 
     var showSortMenu by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<RecordingEntity?>(null) }
@@ -179,11 +181,9 @@ fun LibraryScreen(
         loadedItemsSnapshot.filter { it.id in uiState.selectedIds }
     }
 
-    val primary = MaterialTheme.colorScheme.primary
-
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = extended.background,
         modifier = modifier
             .fillMaxSize()
             .testTag("library_screen")
@@ -191,15 +191,8 @@ fun LibraryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
-            // Top Storage Usage Bar
-            StorageUsageBanner(summary = uiState.storageSummary)
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Contextual Multi-Select Bar OR Standard Header Bar
             AnimatedVisibility(visible = uiState.isMultiSelectActive) {
                 MultiSelectActionBar(
                     selectedCount = uiState.selectedIds.size,
@@ -213,179 +206,216 @@ fun LibraryScreen(
             }
 
             AnimatedVisibility(visible = !uiState.isMultiSelectActive) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.library_title),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    // Zero-permission Photo Picker import
-                    IconButton(
-                        onClick = {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                            )
-                        },
-                        modifier = Modifier.testTag("library_import_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AddPhotoAlternate,
-                            contentDescription = "Import clip via Photo Picker"
-                        )
-                    }
-
-                    // Sort Menu
-                    Box {
+                BrandTopBar(
+                    title = stringResource(R.string.library_title),
+                    subtitle = stringResource(R.string.tagline),
+                    showLogoMark = true,
+                    actions = {
                         IconButton(
-                            onClick = { showSortMenu = true },
-                            modifier = Modifier.testTag("library_sort_button")
+                            onClick = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                )
+                            },
+                            modifier = Modifier.testTag("library_import_button")
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = "Sort clips"
+                                imageVector = Icons.Outlined.AddPhotoAlternate,
+                                contentDescription = "Import clip via Photo Picker",
+                                tint = extended.textSecondary,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
-                        DropdownMenu(
-                            expanded = showSortMenu,
-                            onDismissRequest = { showSortMenu = false }
-                        ) {
-                            LibrarySort.entries.forEach { sortOption ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "Sort: ${sortOption.label}",
-                                            color = if (uiState.sort == sortOption) primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    },
-                                    onClick = {
-                                        showSortMenu = false
-                                        viewModel.setSort(sortOption)
-                                    }
+
+                        Box {
+                            IconButton(
+                                onClick = { showSortMenu = true },
+                                modifier = Modifier.testTag("library_sort_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Sort,
+                                    contentDescription = "Sort clips",
+                                    tint = extended.textSecondary,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
+                            DropdownMenu(
+                                expanded = showSortMenu,
+                                onDismissRequest = { showSortMenu = false },
+                                containerColor = extended.card
+                            ) {
+                                LibrarySort.entries.forEach { sortOption ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "Sort: ${sortOption.label}",
+                                                color = if (uiState.sort == sortOption) extended.gradientStart else extended.textPrimary
+                                            )
+                                        },
+                                        onClick = {
+                                            showSortMenu = false
+                                            viewModel.setSort(sortOption)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        IconButton(
+                            onClick = viewModel::toggleGridMode,
+                            modifier = Modifier.testTag("library_view_toggle_button")
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.isGridMode) {
+                                    Icons.AutoMirrored.Outlined.ViewList
+                                } else {
+                                    Icons.Outlined.GridView
+                                },
+                                contentDescription = if (uiState.isGridMode) "Switch to list view" else "Switch to grid view",
+                                tint = extended.textSecondary,
+                                modifier = Modifier.size(24.dp)
+                            )
                         }
                     }
+                )
+            }
 
-                    // Grid / List Toggle
-                    IconButton(
-                        onClick = viewModel::toggleGridMode,
-                        modifier = Modifier.testTag("library_view_toggle_button")
-                    ) {
-                        Icon(
-                            imageVector = if (uiState.isGridMode) {
-                                Icons.AutoMirrored.Filled.ViewList
-                            } else {
-                                Icons.Filled.GridView
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                StorageUsageBanner(summary = uiState.storageSummary)
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                BrandTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = viewModel::setSearchQuery,
+                    placeholder = "Search clips or games...",
+                    leadingIcon = Icons.Outlined.Search,
+                    trailingClear = true,
+                    modifier = Modifier.testTag("library_search_input")
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(end = 8.dp)
+                ) {
+                    items(
+                        LibraryFilter.entries.filter { it != LibraryFilter.BY_GAME },
+                        key = { it.name }
+                    ) { filter ->
+                        BrandChip(
+                            selected = uiState.filter == filter,
+                            onClick = { viewModel.setFilter(filter) },
+                            label = filter.label,
+                            modifier = Modifier.testTag("library_filter_${filter.name.lowercase()}")
+                        )
+                    }
+                    items(uiState.distinctGames, key = { "game_$it" }) { game ->
+                        val selected = uiState.filter == LibraryFilter.BY_GAME && uiState.selectedGame == game
+                        BrandChip(
+                            selected = selected,
+                            onClick = {
+                                if (selected) viewModel.setFilter(LibraryFilter.ALL)
+                                else viewModel.setFilter(LibraryFilter.BY_GAME, game)
                             },
-                            contentDescription = if (uiState.isGridMode) "Switch to list view" else "Switch to grid view"
+                            label = game,
+                            modifier = Modifier.testTag("library_filter_game_${game.lowercase()}")
                         )
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-            // Search Field
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = viewModel::setSearchQuery,
-                placeholder = { Text("Search clips or games...") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (uiState.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Clear search")
+                PullToRefreshBox(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = { viewModel.refreshLibrary(userTriggered = true) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    val isEmpty = pagingItems.itemCount == 0 &&
+                        pagingItems.loadState.refresh is LoadState.NotLoading
+
+                    if (isEmpty) {
+                        LibraryEmptyState(
+                            hasSearchOrFilter = uiState.searchQuery.isNotBlank() || uiState.filter != LibraryFilter.ALL,
+                            onClearFilters = {
+                                viewModel.setSearchQuery("")
+                                viewModel.setFilter(LibraryFilter.ALL)
+                            },
+                            onImportClick = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                )
+                            }
+                        )
+                    } else if (uiState.isGridMode) {
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val columns = if (maxWidth >= 600.dp) 3 else 2
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(columns),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(bottom = 24.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                items(
+                                    count = pagingItems.itemCount,
+                                    key = { idx -> pagingItems.peek(idx)?.id ?: "grid_$idx" }
+                                ) { idx ->
+                                    val item = pagingItems[idx]
+                                    if (item != null) {
+                                        LibraryClipGridCard(
+                                            item = item,
+                                            selected = item.id in uiState.selectedIds,
+                                            multiSelectMode = uiState.isMultiSelectActive,
+                                            onClick = {
+                                                if (uiState.isMultiSelectActive) {
+                                                    viewModel.toggleSelection(item.id)
+                                                } else if (item.mediaType == MediaType.SCREENSHOT) {
+                                                    screenshotPreview = item
+                                                } else {
+                                                    onOpenPlayer(item.id)
+                                                }
+                                            },
+                                            onLongClick = { viewModel.toggleSelection(item.id) },
+                                            onPlay = {
+                                                if (item.mediaType == MediaType.SCREENSHOT) screenshotPreview = item
+                                                else onOpenPlayer(item.id)
+                                            },
+                                            onTrim = { onOpenTrimmer(item.id) },
+                                            onRename = { renameTarget = item },
+                                            onDetails = { viewModel.openDetailsSheet(item) },
+                                            onShare = { viewModel.shareItems(listOf(item)) },
+                                            onOpenGallery = { viewModel.openInGallery(item) },
+                                            onMoveFolder = { moveFolderTargets = listOf(item) },
+                                            onToggleFavorite = { viewModel.toggleFavorites(listOf(item)) },
+                                            onCompress720p = { viewModel.enqueueQuickExport(item, TrimExportMode.COMPRESSED_720P) },
+                                            onExportGif = { viewModel.enqueueQuickExport(item, TrimExportMode.GIF) },
+                                            onDelete = { viewModel.requestDelete(listOf(item)) }
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("library_search_input")
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Filters + Per-Game Chips
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(end = 8.dp)
-            ) {
-                items(
-                    LibraryFilter.entries.filter { it != LibraryFilter.BY_GAME },
-                    key = { it.name }
-                ) { filter ->
-                    FilterChip(
-                        selected = uiState.filter == filter,
-                        onClick = { viewModel.setFilter(filter) },
-                        label = { Text(filter.label, style = MaterialTheme.typography.labelLarge) },
-                        modifier = Modifier.testTag("library_filter_${filter.name.lowercase()}")
-                    )
-                }
-                items(uiState.distinctGames, key = { "game_$it" }) { game ->
-                    val selected = uiState.filter == LibraryFilter.BY_GAME && uiState.selectedGame == game
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            if (selected) viewModel.setFilter(LibraryFilter.ALL)
-                            else viewModel.setFilter(LibraryFilter.BY_GAME, game)
-                        },
-                        label = { Text(game, style = MaterialTheme.typography.labelLarge) },
-                        modifier = Modifier.testTag("library_filter_game_${game.lowercase()}")
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Pull-to-refresh + Paging 3 Grid / List
-            PullToRefreshBox(
-                isRefreshing = uiState.isRefreshing,
-                onRefresh = { viewModel.refreshLibrary(userTriggered = true) },
-                modifier = Modifier.weight(1f)
-            ) {
-                val isEmpty = pagingItems.itemCount == 0 &&
-                    pagingItems.loadState.refresh is LoadState.NotLoading
-
-                if (isEmpty) {
-                    LibraryEmptyState(
-                        hasSearchOrFilter = uiState.searchQuery.isNotBlank() || uiState.filter != LibraryFilter.ALL,
-                        onClearFilters = {
-                            viewModel.setSearchQuery("")
-                            viewModel.setFilter(LibraryFilter.ALL)
-                        },
-                        onImportClick = {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                            )
-                        }
-                    )
-                } else if (uiState.isGridMode) {
-                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                        val columns = if (maxWidth >= 600.dp) 3 else 2
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(columns),
+                    } else {
+                        LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             contentPadding = PaddingValues(bottom = 24.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
                             items(
                                 count = pagingItems.itemCount,
-                                key = { idx -> pagingItems.peek(idx)?.id ?: "grid_$idx" }
+                                key = { idx -> pagingItems.peek(idx)?.id ?: "list_$idx" }
                             ) { idx ->
                                 val item = pagingItems[idx]
                                 if (item != null) {
-                                    LibraryClipGridCard(
+                                    LibraryClipListRow(
                                         item = item,
                                         selected = item.id in uiState.selectedIds,
-                                        multiSelectMode = uiState.isMultiSelectActive,
                                         onClick = {
                                             if (uiState.isMultiSelectActive) {
                                                 viewModel.toggleSelection(item.id)
@@ -415,136 +445,103 @@ fun LibraryScreen(
                             }
                         }
                     }
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(bottom = 24.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(
-                            count = pagingItems.itemCount,
-                            key = { idx -> pagingItems.peek(idx)?.id ?: "list_$idx" }
-                        ) { idx ->
-                            val item = pagingItems[idx]
-                            if (item != null) {
-                                LibraryClipListRow(
-                                    item = item,
-                                    selected = item.id in uiState.selectedIds,
-                                    onClick = {
-                                        if (uiState.isMultiSelectActive) {
-                                            viewModel.toggleSelection(item.id)
-                                        } else if (item.mediaType == MediaType.SCREENSHOT) {
-                                            screenshotPreview = item
-                                        } else {
-                                            onOpenPlayer(item.id)
-                                        }
-                                    },
-                                    onLongClick = { viewModel.toggleSelection(item.id) },
-                                    onPlay = {
-                                        if (item.mediaType == MediaType.SCREENSHOT) screenshotPreview = item
-                                        else onOpenPlayer(item.id)
-                                    },
-                                    onTrim = { onOpenTrimmer(item.id) },
-                                    onRename = { renameTarget = item },
-                                    onDetails = { viewModel.openDetailsSheet(item) },
-                                    onShare = { viewModel.shareItems(listOf(item)) },
-                                    onOpenGallery = { viewModel.openInGallery(item) },
-                                    onMoveFolder = { moveFolderTargets = listOf(item) },
-                                    onToggleFavorite = { viewModel.toggleFavorites(listOf(item)) },
-                                    onCompress720p = { viewModel.enqueueQuickExport(item, TrimExportMode.COMPRESSED_720P) },
-                                    onExportGif = { viewModel.enqueueQuickExport(item, TrimExportMode.GIF) },
-                                    onDelete = { viewModel.requestDelete(listOf(item)) }
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }
     }
 
-    // Rename Dialog
     renameTarget?.let { target ->
         var text by remember(target.id) { mutableStateOf(target.title) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Rename Clip") },
+            containerColor = extended.card,
+            title = { Text("Rename Clip", color = extended.textPrimary) },
             text = {
-                OutlinedTextField(
+                BrandTextField(
                     value = text,
                     onValueChange = { text = it },
-                    singleLine = true,
-                    label = { Text("Filename") },
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Filename"
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    viewModel.renameClip(target, text)
-                    renameTarget = null
-                }) { Text("Save") }
+                BrandButton(
+                    text = "Save",
+                    onClick = {
+                        viewModel.renameClip(target, text)
+                        renameTarget = null
+                    }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { renameTarget = null }) { Text("Cancel") }
+                BrandOutlinedButton(
+                    text = "Cancel",
+                    onClick = { renameTarget = null }
+                )
             }
         )
     }
 
-    // Move to Folder Dialog
     moveFolderTargets?.let { targets ->
         var folderInput by remember { mutableStateOf("Highlights") }
         val presets = listOf("Captura", "Highlights", "Montage", "Archive")
         AlertDialog(
             onDismissRequest = { moveFolderTargets = null },
-            title = { Text("Move ${targets.size} item(s) to Folder") },
+            containerColor = extended.card,
+            title = { Text("Move ${targets.size} item(s) to Folder", color = extended.textPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(presets) { preset ->
-                            FilterChip(
+                            BrandChip(
                                 selected = folderInput == preset,
                                 onClick = { folderInput = preset },
-                                label = { Text(preset) }
+                                label = preset
                             )
                         }
                     }
-                    OutlinedTextField(
+                    BrandTextField(
                         value = folderInput,
                         onValueChange = { folderInput = it },
-                        singleLine = true,
-                        label = { Text("Folder name") },
-                        modifier = Modifier.fillMaxWidth()
+                        label = "Folder name"
                     )
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    viewModel.moveToFolder(targets, folderInput)
-                    moveFolderTargets = null
-                }) { Text("Move") }
+                BrandButton(
+                    text = "Move",
+                    onClick = {
+                        viewModel.moveToFolder(targets, folderInput)
+                        moveFolderTargets = null
+                    }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { moveFolderTargets = null }) { Text("Cancel") }
+                BrandOutlinedButton(
+                    text = "Cancel",
+                    onClick = { moveFolderTargets = null }
+                )
             }
         )
     }
 
-    // Details Bottom Sheet
     uiState.detailsClip?.let { clip ->
-        ModalBottomSheet(onDismissRequest = viewModel::dismissDetailsSheet) {
+        ModalBottomSheet(
+            onDismissRequest = viewModel::dismissDetailsSheet,
+            containerColor = extended.surface
+        ) {
             val meta = uiState.detailsMetadata
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = clip.title,
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = extended.textPrimary
                 )
-                HorizontalDivider()
+                BrandDivider()
                 DetailRow("Path", meta?.path ?: clip.filePath)
                 DetailRow("Game / Folder", "${clip.gameName} • ${clip.folderName}")
                 DetailRow("Resolution", "${meta?.width ?: clip.width} × ${meta?.height ?: clip.height} @ ${clip.fps} FPS")
@@ -561,14 +558,14 @@ fun LibraryScreen(
                     Text(
                         text = "Audio Tracks",
                         style = MaterialTheme.typography.labelLarge,
-                        color = primary
+                        color = extended.gradientStart
                     )
                     val tracks = meta?.audioTrackDescriptions.orEmpty()
                     if (tracks.isEmpty()) {
-                        Text("No audio tracks", style = MaterialTheme.typography.bodySmall)
+                        Text("No audio tracks", style = MaterialTheme.typography.bodySmall, color = extended.textSecondary)
                     } else {
                         tracks.forEach { line ->
-                            Text(line, style = MaterialTheme.typography.bodySmall)
+                            Text(line, style = MaterialTheme.typography.bodySmall, color = extended.textSecondary)
                         }
                     }
                 }
@@ -582,63 +579,63 @@ fun LibraryScreen(
         }
     }
 
-    // Quick Export Progress Dialog
     if (uiState.activeExportWorkId != null) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("Exporting Clip") },
+            containerColor = extended.card,
+            title = { Text("Exporting Clip", color = extended.textPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(uiState.exportStatusText, style = MaterialTheme.typography.bodyMedium)
-                    LinearProgressIndicator(
-                        progress = { uiState.exportProgressPct / 100f },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(uiState.exportStatusText, style = MaterialTheme.typography.bodyMedium, color = extended.textSecondary)
+                    BrandProgressBar(progress = uiState.exportProgressPct / 100f)
                     Text(
                         text = "${uiState.exportProgressPct}%",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily),
-                        color = primary
+                        style = MaterialTheme.typography.labelLarge.asTabularNumeric().copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = extended.gradientStart
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = viewModel::cancelActiveExport) {
-                    Text("Cancel")
-                }
+                BrandOutlinedButton(
+                    text = "Cancel",
+                    onClick = viewModel::cancelActiveExport
+                )
             }
         )
     }
 
-    // Screenshot Preview Dialog
     screenshotPreview?.let { shot ->
         Dialog(onDismissRequest = { screenshotPreview = null }) {
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth()
+            BrandCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    AsyncImage(
-                        model = shot.thumbnailPath ?: shot.mediaUri,
-                        contentDescription = shot.title,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 10f)
-                            .clip(MaterialTheme.shapes.large)
+                AsyncImage(
+                    model = shot.thumbnailPath ?: shot.mediaUri,
+                    contentDescription = shot.title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 10f)
+                        .clip(BrandButtonShape)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(shot.title, style = MaterialTheme.typography.titleMedium, color = extended.textPrimary)
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                ) {
+                    BrandOutlinedButton(
+                        text = "Close",
+                        onClick = { screenshotPreview = null }
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(shot.title, style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(onClick = {
-                            viewModel.shareItems(listOf(shot))
-                        }) { Text("Share") }
-                        TextButton(onClick = { screenshotPreview = null }) { Text("Close") }
-                    }
+                    BrandButton(
+                        text = "Share",
+                        onClick = { viewModel.shareItems(listOf(shot)) }
+                    )
                 }
             }
         }
@@ -648,7 +645,7 @@ fun LibraryScreen(
 @Composable
 private fun StorageUsageBanner(summary: StorageSummary) {
     val context = LocalContext.current
-    val primary = MaterialTheme.colorScheme.primary
+    val extended = LocalCapturaColors.current
     val usedFormatted = Formatter.formatShortFileSize(context, summary.capturaUsedBytes)
     val freeFormatted = Formatter.formatShortFileSize(context, summary.deviceFreeBytes)
     val usedRatio = if (summary.deviceTotalBytes > 0L) {
@@ -656,49 +653,41 @@ private fun StorageUsageBanner(summary: StorageSummary) {
             .coerceIn(0f, 1f)
     } else 0f
 
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+    BrandCard(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
-            .testTag("library_storage_bar")
+            .testTag("library_storage_bar"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Filled.Storage,
-                        contentDescription = null,
-                        tint = primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Captura: $usedFormatted",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Storage,
+                    contentDescription = null,
+                    tint = extended.textSecondary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "$freeFormatted free",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "Captura: $usedFormatted",
+                    style = MaterialTheme.typography.labelLarge.asTabularNumeric().copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = extended.textPrimary
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            LinearProgressIndicator(
-                progress = { usedRatio },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(CircleShape)
+            Text(
+                text = "$freeFormatted free",
+                style = MaterialTheme.typography.labelMedium.asTabularNumeric(),
+                color = extended.textSecondary
             )
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        BrandProgressBar(progress = usedRatio)
     }
 }
 
@@ -712,40 +701,40 @@ private fun MultiSelectActionBar(
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primaryContainer,
+    val extended = LocalCapturaColors.current
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("library_multiselect_bar")
+            .background(extended.surface)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag("library_multiselect_bar"),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onClear) {
-                Icon(Icons.Filled.Close, contentDescription = "Exit selection")
-            }
-            Text(
-                text = "$selectedCount",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = onSelectAll, modifier = Modifier.testTag("multi_select_all")) {
-                Icon(Icons.Filled.SelectAll, contentDescription = "Select all")
-            }
-            IconButton(onClick = onFavorite, modifier = Modifier.testTag("multi_favorite")) {
-                Icon(Icons.Filled.Favorite, contentDescription = "Toggle favorites")
-            }
-            IconButton(onClick = onMoveFolder, modifier = Modifier.testTag("multi_move")) {
-                Icon(Icons.Filled.DriveFileMove, contentDescription = "Move to folder")
-            }
-            IconButton(onClick = onShare, modifier = Modifier.testTag("multi_share")) {
-                Icon(Icons.Filled.Share, contentDescription = "Share selected")
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.testTag("multi_delete")) {
-                Icon(Icons.Filled.Delete, contentDescription = "Delete selected")
-            }
+        IconButton(onClick = onClear) {
+            Icon(Icons.Outlined.Close, contentDescription = "Exit selection", tint = extended.textPrimary, modifier = Modifier.size(24.dp))
+        }
+        Text(
+            text = "$selectedCount",
+            style = MaterialTheme.typography.titleMedium.asTabularNumeric().copy(
+                fontWeight = FontWeight.SemiBold
+            ),
+            color = extended.textPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = onSelectAll, modifier = Modifier.testTag("multi_select_all")) {
+            Icon(Icons.Outlined.SelectAll, contentDescription = "Select all", tint = extended.textSecondary, modifier = Modifier.size(24.dp))
+        }
+        IconButton(onClick = onFavorite, modifier = Modifier.testTag("multi_favorite")) {
+            Icon(Icons.Outlined.Favorite, contentDescription = "Toggle favorites", tint = extended.textSecondary, modifier = Modifier.size(24.dp))
+        }
+        IconButton(onClick = onMoveFolder, modifier = Modifier.testTag("multi_move")) {
+            Icon(Icons.Outlined.DriveFileMove, contentDescription = "Move to folder", tint = extended.textSecondary, modifier = Modifier.size(24.dp))
+        }
+        IconButton(onClick = onShare, modifier = Modifier.testTag("multi_share")) {
+            Icon(Icons.Outlined.Share, contentDescription = "Share selected", tint = extended.textSecondary, modifier = Modifier.size(24.dp))
+        }
+        IconButton(onClick = onDelete, modifier = Modifier.testTag("multi_delete")) {
+            Icon(Icons.Outlined.Delete, contentDescription = "Delete selected", tint = extended.recordRed, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -771,156 +760,152 @@ private fun LibraryClipGridCard(
     onDelete: () -> Unit
 ) {
     val context = LocalContext.current
-    val primary = MaterialTheme.colorScheme.primary
+    val extended = LocalCapturaColors.current
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = if (selected) primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
+            .clip(BrandCardShape)
+            .background(extended.card, BrandCardShape)
             .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) primary else MaterialTheme.colorScheme.outlineVariant,
-                shape = MaterialTheme.shapes.large
+                width = 1.dp,
+                color = if (selected) extended.gradientStart else extended.cardBorder,
+                shape = BrandCardShape
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .testTag("library_card_${item.id}")
     ) {
-        Column {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 10f)
+                .background(extended.surface)
+        ) {
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(item.thumbnailPath ?: item.mediaUri)
+                    .apply {
+                        if (item.mediaType == MediaType.VIDEO && item.thumbnailPath == null) {
+                            videoFrameMillis(500L)
+                        }
+                    }
+                    .crossfade(true)
+                    .build(),
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 10f)
-                    .background(Color(0xFF0A0F1C))
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(extended.background.copy(alpha = 0.85f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(item.thumbnailPath ?: item.mediaUri)
-                        .apply {
-                            if (item.mediaType == MediaType.VIDEO && item.thumbnailPath == null) {
-                                videoFrameMillis(500L)
-                            }
-                        }
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = item.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                Text(
+                    text = if (item.mediaType == MediaType.SCREENSHOT) {
+                        item.codec
+                    } else {
+                        "${item.height}p • ${item.fps}fps"
+                    },
+                    style = MaterialTheme.typography.labelSmall.asTabularNumeric().copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = extended.gradientStart
                 )
-
-                // Resolution / FPS Badge
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = Color(0xCC060911),
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(6.dp)
-                ) {
-                    Text(
-                        text = if (item.mediaType == MediaType.SCREENSHOT) {
-                            item.codec
-                        } else {
-                            "${item.height}p • ${item.fps}fps"
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                        color = primary,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-
-                // Favorite indicator or Selection check
-                if (multiSelectMode || selected) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        tint = if (selected) primary else Color.White.copy(alpha = 0.55f),
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .size(22.dp)
-                    )
-                } else if (item.isFavorite) {
-                    Icon(
-                        imageVector = Icons.Filled.Favorite,
-                        contentDescription = "Favorite",
-                        tint = LocalCapturaColors.current.recordLive,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .size(18.dp)
-                    )
-                }
-
-                // Duration Badge
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = Color(0xCC060911),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(6.dp)
-                ) {
-                    Text(
-                        text = if (item.mediaType == MediaType.SCREENSHOT) {
-                            "SHOT"
-                        } else {
-                            formatDuration(item.durationMs)
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${Formatter.formatShortFileSize(context, item.sizeBytes)} • ${item.gameName}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+            if (multiSelectMode || selected) {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = if (selected) extended.gradientStart else extended.textPrimary,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(24.dp)
+                )
+            } else if (item.isFavorite) {
+                Icon(
+                    imageVector = Icons.Outlined.Favorite,
+                    contentDescription = "Favorite",
+                    tint = extended.recordRed,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(20.dp)
+                )
+            }
 
-                Box {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(
-                            imageVector = Icons.Filled.MoreVert,
-                            contentDescription = "Clip actions"
-                        )
-                    }
-                    ClipOverflowMenu(
-                        expanded = menuExpanded,
-                        item = item,
-                        onDismiss = { menuExpanded = false },
-                        onPlay = onPlay,
-                        onTrim = onTrim,
-                        onRename = onRename,
-                        onDetails = onDetails,
-                        onShare = onShare,
-                        onOpenGallery = onOpenGallery,
-                        onMoveFolder = onMoveFolder,
-                        onToggleFavorite = onToggleFavorite,
-                        onCompress720p = onCompress720p,
-                        onExportGif = onExportGif,
-                        onDelete = onDelete
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(extended.background.copy(alpha = 0.85f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = if (item.mediaType == MediaType.SCREENSHOT) "SHOT" else formatDuration(item.durationMs),
+                    style = MaterialTheme.typography.labelSmall.asTabularNumeric().copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = extended.textPrimary
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = extended.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${Formatter.formatShortFileSize(context, item.sizeBytes)} • ${item.gameName}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = extended.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = "Clip actions",
+                        tint = extended.textSecondary,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
+                ClipOverflowMenu(
+                    expanded = menuExpanded,
+                    item = item,
+                    onDismiss = { menuExpanded = false },
+                    onPlay = onPlay,
+                    onTrim = onTrim,
+                    onRename = onRename,
+                    onDetails = onDetails,
+                    onShare = onShare,
+                    onOpenGallery = onOpenGallery,
+                    onMoveFolder = onMoveFolder,
+                    onToggleFavorite = onToggleFavorite,
+                    onCompress720p = onCompress720p,
+                    onExportGif = onExportGif,
+                    onDelete = onDelete
+                )
             }
         }
     }
@@ -946,115 +931,118 @@ private fun LibraryClipListRow(
     onDelete: () -> Unit
 ) {
     val context = LocalContext.current
-    val primary = MaterialTheme.colorScheme.primary
+    val extended = LocalCapturaColors.current
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = if (selected) primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
+            .clip(BrandCardShape)
+            .background(extended.card, BrandCardShape)
             .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) primary else MaterialTheme.colorScheme.outlineVariant,
-                shape = MaterialTheme.shapes.large
+                width = 1.dp,
+                color = if (selected) extended.gradientStart else extended.cardBorder,
+                shape = BrandCardShape
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .testTag("library_row_${item.id}")
+            .padding(12.dp)
+            .testTag("library_row_${item.id}"),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier
+                .width(104.dp)
+                .aspectRatio(16f / 10f)
+                .clip(BrandButtonShape)
+                .background(extended.surface)
         ) {
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(item.thumbnailPath ?: item.mediaUri)
+                    .apply {
+                        if (item.mediaType == MediaType.VIDEO && item.thumbnailPath == null) {
+                            videoFrameMillis(500L)
+                        }
+                    }
+                    .crossfade(true)
+                    .build(),
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
             Box(
                 modifier = Modifier
-                    .width(108.dp)
-                    .aspectRatio(16f / 10f)
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(Color(0xFF0A0F1C))
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(extended.background.copy(alpha = 0.85f))
+                    .padding(horizontal = 4.dp, vertical = 1.dp)
             ) {
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(item.thumbnailPath ?: item.mediaUri)
-                        .apply {
-                            if (item.mediaType == MediaType.VIDEO && item.thumbnailPath == null) {
-                                videoFrameMillis(500L)
-                            }
-                        }
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = item.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = Color(0xCC060911),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(4.dp)
-                ) {
-                    Text(
-                        text = if (item.mediaType == MediaType.SCREENSHOT) "IMG" else formatDuration(item.durationMs),
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = if (item.mediaType == MediaType.SCREENSHOT) {
-                        "${item.width}×${item.height} • ${item.codec}"
-                    } else {
-                        "${item.height}p ${item.fps}fps • ${item.codec}"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = primary,
-                    maxLines = 1
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "${Formatter.formatShortFileSize(context, item.sizeBytes)} • ${item.folderName}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    text = if (item.mediaType == MediaType.SCREENSHOT) "IMG" else formatDuration(item.durationMs),
+                    style = MaterialTheme.typography.labelSmall.asTabularNumeric().copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = extended.textPrimary
                 )
             }
+        }
 
-            Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Clip actions")
-                }
-                ClipOverflowMenu(
-                    expanded = menuExpanded,
-                    item = item,
-                    onDismiss = { menuExpanded = false },
-                    onPlay = onPlay,
-                    onTrim = onTrim,
-                    onRename = onRename,
-                    onDetails = onDetails,
-                    onShare = onShare,
-                    onOpenGallery = onOpenGallery,
-                    onMoveFolder = onMoveFolder,
-                    onToggleFavorite = onToggleFavorite,
-                    onCompress720p = onCompress720p,
-                    onExportGif = onExportGif,
-                    onDelete = onDelete
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = extended.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = if (item.mediaType == MediaType.SCREENSHOT) {
+                    "${item.width}×${item.height} • ${item.codec}"
+                } else {
+                    "${item.height}p ${item.fps}fps • ${item.codec}"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = extended.gradientStart,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "${Formatter.formatShortFileSize(context, item.sizeBytes)} • ${item.folderName}",
+                style = MaterialTheme.typography.bodySmall,
+                color = extended.textSecondary,
+                maxLines = 1
+            )
+        }
+
+        Box {
+            IconButton(onClick = { menuExpanded = true }) {
+                Icon(
+                    imageVector = Icons.Outlined.MoreVert,
+                    contentDescription = "Clip actions",
+                    tint = extended.textSecondary,
+                    modifier = Modifier.size(24.dp)
                 )
             }
+            ClipOverflowMenu(
+                expanded = menuExpanded,
+                item = item,
+                onDismiss = { menuExpanded = false },
+                onPlay = onPlay,
+                onTrim = onTrim,
+                onRename = onRename,
+                onDetails = onDetails,
+                onShare = onShare,
+                onOpenGallery = onOpenGallery,
+                onMoveFolder = onMoveFolder,
+                onToggleFavorite = onToggleFavorite,
+                onCompress720p = onCompress720p,
+                onExportGif = onExportGif,
+                onDelete = onDelete
+            )
         }
     }
 }
@@ -1076,27 +1064,32 @@ private fun ClipOverflowMenu(
     onExportGif: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val extended = LocalCapturaColors.current
     val isVideo = item.mediaType == MediaType.VIDEO
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        containerColor = extended.card
+    ) {
         DropdownMenuItem(
             text = { Text(if (isVideo) "Play" else "Preview") },
-            leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp)) },
             onClick = { onDismiss(); onPlay() }
         )
         if (isVideo) {
             DropdownMenuItem(
-                text = { Text("Trim & Export") },
-                leadingIcon = { Icon(Icons.Filled.ContentCut, contentDescription = null) },
+                text = { Text("Open in Video Editor") },
+                leadingIcon = { Icon(Icons.Outlined.ContentCut, contentDescription = null, modifier = Modifier.size(24.dp)) },
                 onClick = { onDismiss(); onTrim() }
             )
             DropdownMenuItem(
                 text = { Text("Export 720p Copy") },
-                leadingIcon = { Icon(Icons.Filled.Compress, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.Compress, contentDescription = null, modifier = Modifier.size(24.dp)) },
                 onClick = { onDismiss(); onCompress720p() }
             )
             DropdownMenuItem(
                 text = { Text("Export GIF") },
-                leadingIcon = { Icon(Icons.Filled.GifBox, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.GifBox, contentDescription = null, modifier = Modifier.size(24.dp)) },
                 onClick = { onDismiss(); onExportGif() }
             )
         }
@@ -1104,40 +1097,41 @@ private fun ClipOverflowMenu(
             text = { Text(if (item.isFavorite) "Remove Favorite" else "Add to Favorites") },
             leadingIcon = {
                 Icon(
-                    if (item.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = null
+                    if (item.isFavorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp)
                 )
             },
             onClick = { onDismiss(); onToggleFavorite() }
         )
         DropdownMenuItem(
             text = { Text("Rename") },
-            leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(24.dp)) },
             onClick = { onDismiss(); onRename() }
         )
         DropdownMenuItem(
             text = { Text("Move to Folder") },
-            leadingIcon = { Icon(Icons.Filled.DriveFileMove, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Outlined.DriveFileMove, contentDescription = null, modifier = Modifier.size(24.dp)) },
             onClick = { onDismiss(); onMoveFolder() }
         )
         DropdownMenuItem(
             text = { Text("Details") },
-            leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(24.dp)) },
             onClick = { onDismiss(); onDetails() }
         )
         DropdownMenuItem(
             text = { Text("Share") },
-            leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(24.dp)) },
             onClick = { onDismiss(); onShare() }
         )
         DropdownMenuItem(
             text = { Text("Open in Gallery") },
-            leadingIcon = { Icon(Icons.Filled.OpenInNew, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(24.dp)) },
             onClick = { onDismiss(); onOpenGallery() }
         )
         DropdownMenuItem(
-            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            text = { Text("Delete", color = extended.recordRed) },
+            leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = extended.recordRed, modifier = Modifier.size(24.dp)) },
             onClick = { onDismiss(); onDelete() }
         )
     }
@@ -1149,70 +1143,23 @@ private fun LibraryEmptyState(
     onClearFilters: () -> Unit,
     onImportClick: () -> Unit
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 16.dp)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraLarge)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(primary.copy(alpha = 0.14f))
-                    .border(1.dp, primary.copy(alpha = 0.5f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.VideoLibrary,
-                    contentDescription = null,
-                    tint = primary,
-                    modifier = Modifier.size(34.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = if (hasSearchOrFilter) "No Matching Clips" else stringResource(R.string.library_empty_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = if (hasSearchOrFilter) {
-                    "Try clearing your search query or selecting All filters."
-                } else {
-                    stringResource(R.string.library_empty_body)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(18.dp))
-            if (hasSearchOrFilter) {
-                Button(onClick = onClearFilters) { Text("Clear Filters") }
-            } else {
-                OutlinedButton(onClick = onImportClick) {
-                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Import Clip from Device")
-                }
-            }
-        }
-    }
+    BrandEmptyState(
+        icon = Icons.Outlined.VideoLibrary,
+        title = if (hasSearchOrFilter) "No Matching Clips" else stringResource(R.string.library_empty_title),
+        subtitle = if (hasSearchOrFilter) {
+            "Try clearing your search query or selecting All filters."
+        } else {
+            stringResource(R.string.library_empty_body)
+        },
+        actionText = if (hasSearchOrFilter) "Clear Filters" else "Import Clip from Device",
+        onAction = if (hasSearchOrFilter) onClearFilters else onImportClick,
+        modifier = Modifier.padding(top = 16.dp)
+    )
 }
 
 @Composable
 private fun DetailRow(label: String, value: String) {
+    val extended = LocalCapturaColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
@@ -1220,13 +1167,13 @@ private fun DetailRow(label: String, value: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = extended.textSecondary
         )
         Spacer(modifier = Modifier.width(16.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = extended.textPrimary,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f)
         )

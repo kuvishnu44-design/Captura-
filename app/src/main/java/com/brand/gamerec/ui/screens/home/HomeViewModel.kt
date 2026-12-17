@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.brand.gamerec.core.permissions.PermissionManager
 import com.brand.gamerec.core.permissions.PermissionState
+import com.brand.gamerec.data.local.RecordingDao
+import com.brand.gamerec.data.local.RecordingEntity
 import com.brand.gamerec.recorder.capabilities.DeviceCapabilities
 import com.brand.gamerec.recorder.capabilities.DeviceCapabilityInspector
 import com.brand.gamerec.recorder.capabilities.EffectiveOutputSummary
@@ -51,7 +53,8 @@ data class HomeUiState(
         displayRefreshNote = null
     ),
     val permissionState: PermissionState = PermissionState(),
-    val supportedPresets: List<QuickQualityPreset> = emptyList()
+    val supportedPresets: List<QuickQualityPreset> = emptyList(),
+    val lastRecording: RecordingEntity? = null
 )
 
 @HiltViewModel
@@ -59,7 +62,8 @@ class HomeViewModel @Inject constructor(
     private val recorderController: RecorderController,
     private val capabilityInspector: DeviceCapabilityInspector,
     private val settingsRepository: SettingsRepository,
-    permissionManager: PermissionManager
+    permissionManager: PermissionManager,
+    recordingDao: RecordingDao
 ) : ViewModel() {
 
     private val candidatePresets = listOf(
@@ -74,8 +78,9 @@ class HomeViewModel @Inject constructor(
         recorderController.state,
         settingsRepository.recordingSettings,
         recorderController.capabilities,
-        permissionManager.permissionState
-    ) { recState, settings, caps, permState ->
+        permissionManager.permissionState,
+        recordingDao.observeLatest()
+    ) { recState, settings, caps, permState, latestRecording ->
         val filtered = candidatePresets.filter { preset ->
             caps.isPresetSupported(preset.codec, preset.resolution, preset.fps)
         }.ifEmpty {
@@ -88,7 +93,8 @@ class HomeViewModel @Inject constructor(
             capabilities = caps,
             effectiveSummary = summary,
             permissionState = permState,
-            supportedPresets = filtered
+            supportedPresets = filtered,
+            lastRecording = latestRecording
         )
     }.stateIn(
         scope = viewModelScope,

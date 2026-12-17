@@ -1,19 +1,68 @@
 package com.brand.gamerec
 
+import androidx.compose.ui.graphics.Color
 import com.brand.gamerec.settings.AccentPreset
 import com.brand.gamerec.settings.FontChoice
 import com.brand.gamerec.settings.ThemeConfig
 import com.brand.gamerec.settings.ThemeMode
 import com.brand.gamerec.ui.theme.AmoledBackground
+import com.brand.gamerec.ui.theme.BrandBackground
+import com.brand.gamerec.ui.theme.BrandCardBg
+import com.brand.gamerec.ui.theme.BrandCardBorder
+import com.brand.gamerec.ui.theme.BrandCyan
+import com.brand.gamerec.ui.theme.BrandDividerColor
+import com.brand.gamerec.ui.theme.BrandSurface
+import com.brand.gamerec.ui.theme.BrandTextDisabled
+import com.brand.gamerec.ui.theme.BrandTextPrimary
+import com.brand.gamerec.ui.theme.BrandTextSecondary
+import com.brand.gamerec.ui.theme.BrandViolet
+import com.brand.gamerec.ui.theme.DmSansFamily
+import com.brand.gamerec.ui.theme.JetBrainsMonoFamily
 import com.brand.gamerec.ui.theme.LightBackground
 import com.brand.gamerec.ui.theme.ObsidianBackground
+import com.brand.gamerec.ui.theme.RajdhaniFamily
+import com.brand.gamerec.ui.theme.RecordLiveRed
+import com.brand.gamerec.ui.theme.SoraFamily
+import com.brand.gamerec.ui.theme.SuccessEmerald
+import com.brand.gamerec.ui.theme.WarningAmber
 import com.brand.gamerec.ui.theme.buildCapturaColorScheme
 import com.brand.gamerec.ui.theme.buildCapturaTypography
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ThemeConfigUnitTest {
+
+    @Test
+    fun `exact brand palette tokens match design spec`() {
+        assertEquals(Color(0xFF07070D), BrandBackground)
+        assertEquals(Color(0xFF0F0F18), BrandSurface)
+        assertEquals(Color(0xFF161622), BrandCardBg)
+        assertEquals(Color(0xFF262638), BrandCardBorder)
+        assertEquals(Color(0xFF1E1E2E), BrandDividerColor)
+        assertEquals(Color(0xFF000000), AmoledBackground)
+
+        assertEquals(Color(0xFF00E5FF), BrandCyan)
+        assertEquals(Color(0xFF7C4DFF), BrandViolet)
+        assertEquals(Color(0xFFFF2D55), RecordLiveRed)
+        assertEquals(Color(0xFF00E676), SuccessEmerald)
+        assertEquals(Color(0xFFFFB300), WarningAmber)
+
+        assertEquals(Color(0xFFF5F5FA), BrandTextPrimary)
+        assertEquals(Color(0xFF9A9AB0), BrandTextSecondary)
+        assertEquals(Color(0xFF55556B), BrandTextDisabled)
+
+        val defaultConfig = ThemeConfig()
+        assertEquals(FontChoice.SORA, defaultConfig.fontChoice)
+        assertEquals(AccentPreset.NEON_CYBER, defaultConfig.accentPreset)
+        assertEquals(ThemeMode.DARK, defaultConfig.themeMode)
+
+        val defaultType = buildCapturaTypography(defaultConfig.fontChoice)
+        assertEquals(SoraFamily, defaultType.headlineMedium.fontFamily)
+        assertEquals(DmSansFamily, defaultType.bodyMedium.fontFamily)
+        assertEquals(SoraFamily, defaultType.labelLarge.fontFamily)
+    }
 
     @Test
     fun `amoled mode uses pure black background`() {
@@ -81,11 +130,15 @@ class ThemeConfigUnitTest {
         assertEquals(AccentPreset.NEON_CYBER, AccentPreset.fromStoredName("ELECTRIC_CYAN"))
         assertEquals(AccentPreset.TOXIC_GREEN, AccentPreset.fromStoredName("ACID_LIME"))
 
+        val soraType = buildCapturaTypography(FontChoice.SORA)
         val orbitronType = buildCapturaTypography(FontChoice.ORBITRON)
         val chakraType = buildCapturaTypography(FontChoice.CHAKRA_PETCH)
+        assertEquals(44f, soraType.displayLarge.fontSize.value, 0.01f)
         assertEquals(44f, orbitronType.displayLarge.fontSize.value, 0.01f)
         assertEquals(44f, chakraType.displayLarge.fontSize.value, 0.01f)
+        assertEquals(SoraFamily, soraType.displayLarge.fontFamily)
         assertEquals(com.brand.gamerec.ui.theme.OrbitronFamily, orbitronType.displayLarge.fontFamily)
         assertEquals(com.brand.gamerec.ui.theme.ChakraPetchFamily, chakraType.displayLarge.fontFamily)
+        assertNotEquals(RajdhaniFamily, JetBrainsMonoFamily)
     }
 }

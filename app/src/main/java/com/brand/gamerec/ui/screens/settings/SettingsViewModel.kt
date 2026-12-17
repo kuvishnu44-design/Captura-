@@ -112,11 +112,17 @@ class SettingsViewModel @Inject constructor(
         BaseTuple(snapshot, capabilities, permissionState, storageSummary, query)
     }
 
-    val uiState: StateFlow<SettingsUiState> = combine(
-        baseCombine,
+    private val advancedCombine = combine(
         integrityFlow,
         busyFlow
-    ) { tuple, integrity, isBusy ->
+    ) { integrity, isBusy ->
+        AdvancedTuple(integrity, isBusy)
+    }
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        baseCombine,
+        advancedCombine
+    ) { tuple, adv ->
         val rec = tuple.snapshot.recordingSettings
         val preview = FilenameTemplateParser.preview(
             template = rec.filenameTemplate,
@@ -133,11 +139,11 @@ class SettingsViewModel @Inject constructor(
                 effectiveSummary = effectiveSummary,
                 permissionState = tuple.permissionState,
                 storageSummary = tuple.storageSummary,
-                integrityStatus = integrity,
+                integrityStatus = adv.integrity,
                 searchQuery = tuple.query,
                 filenamePreview = preview,
                 appVersionLabel = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                isBusy = isBusy
+                isBusy = adv.isBusy
             )
         ) as SettingsUiState
     }.catch { throwable ->
@@ -307,7 +313,11 @@ class SettingsViewModel @Inject constructor(
     // Storage & Naming
     fun setSaveFolder(folder: String) = launchMutation {
         settingsRepository.setSaveFolder(folder)
-        _events.tryEmit(SettingsUiEvent.ShowMessage("Save folder set to Movies/Captura/${FilenameTemplateParser.sanitizeSegment(folder, "Captura")}."))
+        _events.tryEmit(
+            SettingsUiEvent.ShowMessage(
+                "Save folder set to Movies/Captura/${FilenameTemplateParser.sanitizeSegment(folder, "Captura")}."
+            )
+        )
     }
 
     fun setFilenameTemplate(template: String) = launchMutation {
@@ -328,7 +338,11 @@ class SettingsViewModel @Inject constructor(
             val days = settingsRepository.getFullSnapshotNow().storageSettings.autoDeleteDays
             when (val res = mediaLibraryRepository.deleteOlderThanDays(days)) {
                 is ScopedStorageActionResult.Success -> {
-                    _events.emit(SettingsUiEvent.ShowMessage("No recordings older than $days days found, or cleanup completed."))
+                    _events.emit(
+                        SettingsUiEvent.ShowMessage(
+                            "No recordings older than $days days found, or cleanup completed."
+                        )
+                    )
                 }
                 is ScopedStorageActionResult.RequiresUserConsent -> {
                     pendingCleanupIds = res.pendingIds
@@ -583,5 +597,10 @@ class SettingsViewModel @Inject constructor(
         val permissionState: PermissionState,
         val storageSummary: StorageSummary,
         val query: String
+    )
+
+    private data class AdvancedTuple(
+        val integrity: AppIntegrityStatus,
+        val isBusy: Boolean
     )
 }

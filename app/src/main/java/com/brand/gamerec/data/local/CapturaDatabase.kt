@@ -44,24 +44,13 @@ data class RecordingEntity(
     val isTrimmed: Boolean = false
 )
 
-@Entity(tableName = "game_profiles")
-data class GameProfileEntity(
-    @PrimaryKey val packageName: String,
-    val gameName: String,
-    val resolutionWidth: Int,
-    val resolutionHeight: Int,
-    val targetFps: Int,
-    val bitrateMbps: Float,
-    val recordInternalAudio: Boolean,
-    val recordMicAudio: Boolean,
-    val orientationMode: String,
-    val autoApplyOnLaunch: Boolean = true
-)
-
 @Dao
 interface RecordingDao {
     @Query("SELECT * FROM recordings ORDER BY createdAtEpochMs DESC")
     fun observeAll(): Flow<List<RecordingEntity>>
+
+    @Query("SELECT * FROM recordings ORDER BY createdAtEpochMs DESC LIMIT 1")
+    fun observeLatest(): Flow<RecordingEntity?>
 
     @RawQuery(observedEntities = [RecordingEntity::class])
     fun pagedRecordings(query: SupportSQLiteQuery): PagingSource<Int, RecordingEntity>
@@ -119,26 +108,33 @@ interface RecordingDao {
     suspend fun deleteByIds(ids: List<Long>)
 }
 
+@Entity(tableName = "editor_drafts")
+data class EditorDraftEntity(
+    @PrimaryKey val recordingId: Long,
+    val projectJson: String,
+    val updatedAtEpochMs: Long = System.currentTimeMillis()
+)
+
 @Dao
-interface GameProfileDao {
-    @Query("SELECT * FROM game_profiles ORDER BY gameName ASC")
-    fun observeAll(): Flow<List<GameProfileEntity>>
+interface EditorDraftDao {
+    @Query("SELECT * FROM editor_drafts WHERE recordingId = :recordingId LIMIT 1")
+    suspend fun getDraft(recordingId: Long): EditorDraftEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(profile: GameProfileEntity)
+    suspend fun saveDraft(draft: EditorDraftEntity)
 
-    @Query("DELETE FROM game_profiles WHERE packageName = :packageName")
-    suspend fun deleteByPackage(packageName: String)
+    @Query("DELETE FROM editor_drafts WHERE recordingId = :recordingId")
+    suspend fun deleteDraft(recordingId: Long)
 }
 
 @Database(
-    entities = [RecordingEntity::class, GameProfileEntity::class],
-    version = 3,
+    entities = [RecordingEntity::class, EditorDraftEntity::class],
+    version = 5,
     exportSchema = false
 )
 abstract class CapturaDatabase : RoomDatabase() {
     abstract fun recordingDao(): RecordingDao
-    abstract fun gameProfileDao(): GameProfileDao
+    abstract fun editorDraftDao(): EditorDraftDao
 
     companion object {
         val MIGRATION_2_3 = object : Migration(2, 3) {
@@ -148,6 +144,20 @@ abstract class CapturaDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE recordings ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE recordings ADD COLUMN audioTrackCount INTEGER NOT NULL DEFAULT 1")
                 db.execSQL("ALTER TABLE recordings ADD COLUMN isTrimmed INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `editor_drafts` (`recordingId` INTEGER NOT NULL, `projectJson` TEXT NOT NULL, `updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`recordingId`))"
+                )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `game_profiles`")
             }
         }
     }

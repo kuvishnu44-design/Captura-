@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -25,30 +26,29 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Brightness6
-import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Brightness6
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.RepeatOne
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,12 +56,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +73,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toAndroidRectF
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
@@ -96,7 +93,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.VideoSize
 import androidx.media3.ui.PlayerView
-import com.brand.gamerec.ui.theme.JetBrainsMonoFamily
+import com.brand.gamerec.ui.theme.BrandButton
+import com.brand.gamerec.ui.theme.BrandButtonShape
+import com.brand.gamerec.ui.theme.BrandLoadingView
+import com.brand.gamerec.ui.theme.BrandSlider
+import com.brand.gamerec.ui.theme.BrandSwitch
+import com.brand.gamerec.ui.theme.LocalCapturaColors
+import com.brand.gamerec.ui.theme.asTabularNumeric
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -113,6 +116,7 @@ fun PlayerScreen(
     val context = LocalContext.current
     val activity = remember(context) { context.findComponentActivity() }
     val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
+    val extended = LocalCapturaColors.current
 
     var controlsVisible by remember { mutableStateOf(true) }
     var isFullscreen by remember { mutableStateOf(false) }
@@ -167,7 +171,6 @@ fun PlayerScreen(
         }
     }
 
-    // Auto-clear transient seek/brightness/volume HUD badges
     LaunchedEffect(seekBurstLabel) {
         if (seekBurstLabel != null) {
             delay(750L)
@@ -181,8 +184,6 @@ fun PlayerScreen(
         }
     }
 
-    val primary = MaterialTheme.colorScheme.primary
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -191,8 +192,8 @@ fun PlayerScreen(
     ) {
         when (val state = uiState) {
             is PlayerUiState.Loading -> {
-                CircularProgressIndicator(
-                    color = primary,
+                BrandLoadingView(
+                    message = "Loading clip…",
                     modifier = Modifier.align(Alignment.Center)
                 )
             }
@@ -207,10 +208,13 @@ fun PlayerScreen(
                     Text(
                         text = state.message,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White
+                        color = extended.textPrimary
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    TextButton(onClick = onNavigateBack) { Text("Back to Library") }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    BrandButton(
+                        text = "Back to Library",
+                        onClick = onNavigateBack
+                    )
                 }
             }
 
@@ -220,7 +224,6 @@ fun PlayerScreen(
                         val builder = PictureInPictureParams.Builder()
                         val size = state.videoSize
                         if (size != VideoSize.UNKNOWN && size.width > 0 && size.height > 0) {
-                            // Clamp PiP ratio inside Android's mandatory [1:2.39, 2.39:1] bounds
                             val ratio = (size.width.toFloat() / size.height.toFloat())
                                 .coerceIn(1f / 2.35f, 2.35f)
                             val w = (ratio * 1000f).roundToInt().coerceAtLeast(100)
@@ -310,50 +313,54 @@ fun PlayerScreen(
 
                 // Transient Double-Tap / Gesture HUD Badges
                 seekBurstLabel?.let { burst ->
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xCC060911),
+                    Box(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .border(1.dp, primary, CircleShape)
+                            .clip(CircleShape)
+                            .background(extended.surface.copy(alpha = 0.92f), CircleShape)
+                            .border(1.dp, extended.cardBorder, CircleShape)
                     ) {
                         Text(
                             text = burst,
-                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = JetBrainsMonoFamily),
-                            color = primary,
-                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp)
+                            style = MaterialTheme.typography.titleLarge.asTabularNumeric().copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = extended.gradientStart,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp)
                         )
                     }
                 }
 
                 gestureHudLabel?.let { hud ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xCC060911),
+                    Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = 72.dp)
-                            .border(1.dp, primary.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                            .clip(BrandButtonShape)
+                            .background(extended.surface.copy(alpha = 0.92f), BrandButtonShape)
+                            .border(1.dp, extended.cardBorder, BrandButtonShape)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = if (hud.startsWith("Brightness")) {
-                                    Icons.Filled.Brightness6
+                                    Icons.Outlined.Brightness6
                                 } else {
-                                    Icons.AutoMirrored.Filled.VolumeUp
+                                    Icons.AutoMirrored.Outlined.VolumeUp
                                 },
                                 contentDescription = null,
-                                tint = primary,
-                                modifier = Modifier.size(18.dp)
+                                tint = extended.gradientStart,
+                                modifier = Modifier.size(24.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = hud,
-                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
-                                color = Color.White
+                                style = MaterialTheme.typography.labelLarge.asTabularNumeric().copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = extended.textPrimary
                             )
                         }
                     }
@@ -372,9 +379,9 @@ fun PlayerScreen(
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color(0xAA060911),
+                                        Color(0xB807070D),
                                         Color.Transparent,
-                                        Color(0xCC060911)
+                                        Color(0xD807070D)
                                     )
                                 )
                             )
@@ -384,7 +391,7 @@ fun PlayerScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .align(Alignment.TopCenter)
-                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                                .padding(horizontal = 12.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(
@@ -395,15 +402,18 @@ fun PlayerScreen(
                                 modifier = Modifier.testTag("player_back_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                     contentDescription = "Back",
-                                    tint = Color.White
+                                    tint = extended.textPrimary,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                             Text(
                                 text = state.recording.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = extended.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
@@ -418,9 +428,10 @@ fun PlayerScreen(
                                 modifier = Modifier.testTag("player_trim_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.ContentCut,
+                                    imageVector = Icons.Outlined.ContentCut,
                                     contentDescription = "Trim clip",
-                                    tint = Color.White
+                                    tint = extended.textSecondary,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
 
@@ -429,9 +440,10 @@ fun PlayerScreen(
                                 modifier = Modifier.testTag("player_audio_mixer_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.GraphicEq,
+                                    imageVector = Icons.Outlined.GraphicEq,
                                     contentDescription = "Audio track mixer",
-                                    tint = primary
+                                    tint = extended.gradientStart,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
 
@@ -447,9 +459,10 @@ fun PlayerScreen(
                                     modifier = Modifier.testTag("player_pip_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.PictureInPictureAlt,
+                                        imageVector = Icons.Outlined.PictureInPictureAlt,
                                         contentDescription = "Picture-in-picture",
-                                        tint = Color.White
+                                        tint = extended.textSecondary,
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
                             }
@@ -460,12 +473,13 @@ fun PlayerScreen(
                             ) {
                                 Icon(
                                     imageVector = if (isFullscreen) {
-                                        Icons.Filled.FullscreenExit
+                                        Icons.Outlined.FullscreenExit
                                     } else {
-                                        Icons.Filled.Fullscreen
+                                        Icons.Outlined.Fullscreen
                                     },
                                     contentDescription = if (isFullscreen) "Exit fullscreen" else "Fullscreen",
-                                    tint = Color.White
+                                    tint = extended.textSecondary,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
@@ -481,30 +495,28 @@ fun PlayerScreen(
                                 modifier = Modifier.testTag("player_step_back")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.SkipPrevious,
+                                    imageVector = Icons.Outlined.SkipPrevious,
                                     contentDescription = "Previous frame",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(34.dp)
+                                    tint = extended.textPrimary,
+                                    modifier = Modifier.size(28.dp)
                                 )
                             }
 
-                            Surface(
-                                onClick = viewModel::togglePlayPause,
-                                shape = CircleShape,
-                                color = primary,
-                                shadowElevation = 8.dp,
+                            Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(68.dp)
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(extended.primaryGradient, CircleShape)
+                                    .clickable(onClick = viewModel::togglePlayPause)
                                     .testTag("player_play_pause_button")
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                        contentDescription = if (state.isPlaying) "Pause" else "Play",
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(36.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = if (state.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                    contentDescription = if (state.isPlaying) "Pause" else "Play",
+                                    tint = Color(0xFF05060C),
+                                    modifier = Modifier.size(32.dp)
+                                )
                             }
 
                             IconButton(
@@ -512,10 +524,10 @@ fun PlayerScreen(
                                 modifier = Modifier.testTag("player_step_forward")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.SkipNext,
+                                    imageVector = Icons.Outlined.SkipNext,
                                     contentDescription = "Next frame",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(34.dp)
+                                    tint = extended.textPrimary,
+                                    modifier = Modifier.size(28.dp)
                                 )
                             }
                         }
@@ -525,19 +537,19 @@ fun PlayerScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .align(Alignment.BottomCenter)
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .padding(horizontal = 20.dp, vertical = 16.dp)
                         ) {
                             if (isScrubbing && state.scrubPreviewMs != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xEE0C1220),
+                                Box(
                                     modifier = Modifier
                                         .align(Alignment.CenterHorizontally)
                                         .padding(bottom = 8.dp)
-                                        .border(1.dp, primary.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(extended.card.copy(alpha = 0.94f), RoundedCornerShape(12.dp))
+                                        .border(1.dp, extended.cardBorder, RoundedCornerShape(12.dp))
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(6.dp),
+                                        modifier = Modifier.padding(8.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         state.scrubPreviewBitmap?.let { bmp ->
@@ -547,16 +559,16 @@ fun PlayerScreen(
                                                 contentScale = ContentScale.Crop,
                                                 modifier = Modifier
                                                     .size(width = 144.dp, height = 82.dp)
-                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clip(RoundedCornerShape(8.dp))
                                             )
                                             Spacer(modifier = Modifier.height(4.dp))
                                         }
                                         Text(
                                             text = formatPlayerTime(state.scrubPreviewMs),
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = JetBrainsMonoFamily
+                                            style = MaterialTheme.typography.labelMedium.asTabularNumeric().copy(
+                                                fontWeight = FontWeight.SemiBold
                                             ),
-                                            color = primary
+                                            color = extended.gradientStart
                                         )
                                     }
                                 }
@@ -567,7 +579,7 @@ fun PlayerScreen(
                             } else {
                                 state.currentPositionMs.toFloat()
                             }
-                            Slider(
+                            BrandSlider(
                                 value = sliderPos.coerceIn(0f, state.durationMs.toFloat().coerceAtLeast(1f)),
                                 onValueChange = { value ->
                                     isScrubbing = true
@@ -580,11 +592,6 @@ fun PlayerScreen(
                                     viewModel.clearScrubPreview()
                                 },
                                 valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = primary,
-                                    activeTrackColor = primary,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.3f)
-                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("player_seek_slider")
@@ -596,36 +603,53 @@ fun PlayerScreen(
                             ) {
                                 Text(
                                     text = "${formatPlayerTime(state.currentPositionMs)} / ${formatPlayerTime(state.durationMs)}",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily),
-                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelMedium.asTabularNumeric().copy(
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = extended.textPrimary,
                                     modifier = Modifier.weight(1f)
                                 )
 
                                 // Speed Picker
                                 Box {
-                                    TextButton(
-                                        onClick = { showSpeedMenu = true },
-                                        modifier = Modifier.testTag("player_speed_button")
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .heightIn(min = 36.dp)
+                                            .clip(BrandButtonShape)
+                                            .background(extended.card, BrandButtonShape)
+                                            .border(1.dp, extended.cardBorder, BrandButtonShape)
+                                            .clickable { showSpeedMenu = true }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                            .testTag("player_speed_button")
                                     ) {
                                         Text(
                                             text = "${state.playbackSpeed}x",
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontFamily = JetBrainsMonoFamily,
-                                                fontWeight = FontWeight.Bold
+                                            style = MaterialTheme.typography.labelLarge.asTabularNumeric().copy(
+                                                fontWeight = FontWeight.SemiBold
                                             ),
-                                            color = primary
+                                            color = extended.gradientStart
                                         )
                                     }
                                     DropdownMenu(
                                         expanded = showSpeedMenu,
-                                        onDismissRequest = { showSpeedMenu = false }
+                                        onDismissRequest = { showSpeedMenu = false },
+                                        containerColor = extended.card
                                     ) {
                                         listOf(0.25f, 0.5f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
                                             DropdownMenuItem(
                                                 text = {
                                                     Text(
                                                         text = "${speed}x",
-                                                        color = if (state.playbackSpeed == speed) primary else MaterialTheme.colorScheme.onSurface
+                                                        style = MaterialTheme.typography.labelLarge.asTabularNumeric().copy(
+                                                            fontWeight = FontWeight.SemiBold
+                                                        ),
+                                                        color = if (state.playbackSpeed == speed) {
+                                                            extended.gradientStart
+                                                        } else {
+                                                            extended.textPrimary
+                                                        }
                                                     )
                                                 },
                                                 onClick = {
@@ -642,9 +666,10 @@ fun PlayerScreen(
                                     modifier = Modifier.testTag("player_loop_button")
                                 ) {
                                     Icon(
-                                        imageVector = if (state.isLooping) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                                        imageVector = if (state.isLooping) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
                                         contentDescription = "Toggle loop",
-                                        tint = if (state.isLooping) primary else Color.White.copy(alpha = 0.75f)
+                                        tint = if (state.isLooping) extended.gradientStart else extended.textSecondary,
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
                             }
@@ -654,22 +679,29 @@ fun PlayerScreen(
 
                 // Audio Track Mixer Sheet
                 if (showAudioMixerSheet) {
-                    ModalBottomSheet(onDismissRequest = { showAudioMixerSheet = false }) {
+                    ModalBottomSheet(
+                        onDismissRequest = { showAudioMixerSheet = false },
+                        containerColor = extended.surface,
+                        contentColor = extended.textPrimary
+                    ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Text(
                                 text = "Playback Audio Mixer",
-                                style = MaterialTheme.typography.titleLarge
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = extended.textPrimary
                             )
 
                             val dualTracks = state.audioTrackCount >= 2
                             AudioMixerTrackRow(
-                                icon = Icons.Filled.SportsEsports,
-                                label = if (dualTracks) "Track 1 • Internal Game Audio" else "Master Audio Track",
+                                icon = Icons.AutoMirrored.Outlined.VolumeUp,
+                                label = if (dualTracks) "Track 1 • Internal Audio" else "Master Audio Track",
                                 volume = state.internalVolume,
                                 muted = state.internalMuted,
                                 onVolumeChange = viewModel::setInternalVolume,
@@ -678,7 +710,7 @@ fun PlayerScreen(
 
                             if (dualTracks) {
                                 AudioMixerTrackRow(
-                                    icon = Icons.Filled.Mic,
+                                    icon = Icons.Outlined.Mic,
                                     label = "Track 2 • Microphone Commentary",
                                     volume = state.micVolume,
                                     muted = state.micMuted,
@@ -687,13 +719,13 @@ fun PlayerScreen(
                                 )
                             } else {
                                 Text(
-                                    text = "Tip: Record with 'Game + Mic' and Dual-Track mode enabled in Studio Settings to mix game and voice tracks independently during playback.",
+                                    text = "Tip: Record with Dual-Track mode enabled in Settings to mix system and voice tracks independently during playback.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = extended.textSecondary
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
                         }
                     }
                 }
@@ -704,34 +736,47 @@ fun PlayerScreen(
 
 @Composable
 private fun AudioMixerTrackRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     volume: Float,
     muted: Boolean,
     onVolumeChange: (Float) -> Unit,
     onToggleMute: () -> Unit
 ) {
+    val extended = LocalCapturaColors.current
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(modifier = Modifier.width(10.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = extended.textSecondary,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleSmall,
+                color = extended.textPrimary,
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onToggleMute) {
                 Icon(
-                    imageVector = if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = if (muted) "Unmute" else "Mute"
+                    imageVector = if (muted) {
+                        Icons.AutoMirrored.Outlined.VolumeOff
+                    } else {
+                        Icons.AutoMirrored.Outlined.VolumeUp
+                    },
+                    contentDescription = if (muted) "Unmute" else "Mute",
+                    tint = if (muted) extended.recordRed else extended.textSecondary,
+                    modifier = Modifier.size(24.dp)
                 )
             }
-            Switch(checked = !muted, onCheckedChange = { onToggleMute() })
+            BrandSwitch(checked = !muted, onCheckedChange = { onToggleMute() })
         }
-        Slider(
+        BrandSlider(
             value = if (muted) 0f else volume,
             onValueChange = onVolumeChange,
             enabled = !muted,

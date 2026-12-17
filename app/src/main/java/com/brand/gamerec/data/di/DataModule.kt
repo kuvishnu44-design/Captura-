@@ -3,7 +3,7 @@ package com.brand.gamerec.data.di
 import android.content.Context
 import androidx.room.Room
 import com.brand.gamerec.data.local.CapturaDatabase
-import com.brand.gamerec.data.local.GameProfileDao
+import com.brand.gamerec.data.local.EditorDraftDao
 import com.brand.gamerec.data.local.RecordingDao
 import dagger.Module
 import dagger.Provides
@@ -25,7 +25,11 @@ object DataModule {
         CapturaDatabase::class.java,
         "captura.db"
     )
-        .addMigrations(CapturaDatabase.MIGRATION_2_3)
+        .addMigrations(
+            CapturaDatabase.MIGRATION_2_3,
+            CapturaDatabase.MIGRATION_3_4,
+            CapturaDatabase.MIGRATION_4_5
+        )
         .fallbackToDestructiveMigration(dropAllTables = true)
         .build()
 
@@ -33,5 +37,5 @@ object DataModule {
     fun provideRecordingDao(database: CapturaDatabase): RecordingDao = database.recordingDao()
 
     @Provides
-    fun provideGameProfileDao(database: CapturaDatabase): GameProfileDao = database.gameProfileDao()
+    fun provideEditorDraftDao(database: CapturaDatabase): EditorDraftDao = database.editorDraftDao()
 }

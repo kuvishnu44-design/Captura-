@@ -1,14 +1,9 @@
 package com.brand.gamerec.ui.screens.splash
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,31 +11,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.brand.gamerec.R
+import com.brand.gamerec.ui.theme.AmoledBackground
+import com.brand.gamerec.ui.theme.BrandLogoMark
+import com.brand.gamerec.ui.theme.BrandProgressBar
+import com.brand.gamerec.ui.theme.LocalCapturaColors
 import kotlinx.coroutines.delay
 
 @Composable
@@ -52,9 +41,19 @@ fun SplashScreen(
     onNavigateToPermissions: () -> Unit,
     onNavigateToHome: () -> Unit
 ) {
+    val fadeAlpha = remember { Animatable(0f) }
+    val extended = LocalCapturaColors.current
+
+    LaunchedEffect(Unit) {
+        fadeAlpha.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing)
+        )
+    }
+
     LaunchedEffect(onboardingDone, permissionsSetupDone, allRequiredPermissionsGranted) {
         if (onboardingDone != null && permissionsSetupDone != null) {
-            delay(1000L)
+            delay(1350L)
             when {
                 !onboardingDone -> onNavigateToOnboarding()
                 !permissionsSetupDone || !allRequiredPermissionsGranted -> onNavigateToPermissions()
@@ -63,114 +62,49 @@ fun SplashScreen(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "splash_pulse")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.05f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_scale"
-    )
-
-    val primary = MaterialTheme.colorScheme.primary
-    val bg = MaterialTheme.colorScheme.background
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bg)
+            .background(AmoledBackground)
             .testTag("splash_screen"),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.img_gaming_hero_1797422784429),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(0.26f)
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            bg.copy(alpha = 0.72f),
-                            bg.copy(alpha = 0.45f),
-                            bg.copy(alpha = 0.96f)
-                        )
-                    )
-                )
-        )
-
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 32.dp)
+            modifier = Modifier
+                .alpha(fadeAlpha.value)
+                .padding(horizontal = 32.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(116.dp)
-                    .scale(pulseScale)
-                    .clip(RoundedCornerShape(28.dp))
-                    .border(
-                        width = 1.5.dp,
-                        brush = Brush.linearGradient(
-                            listOf(primary, primary.copy(alpha = 0.25f))
-                        ),
-                        shape = RoundedCornerShape(28.dp)
-                    )
-                    .background(Color(0xFF090D19)),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_captura_mark_1797422786421),
-                    contentDescription = stringResource(R.string.app_name),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            BrandLogoMark(size = 96.dp)
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             Text(
                 text = stringResource(R.string.app_name).uppercase(),
                 style = MaterialTheme.typography.displayMedium.copy(
-                    letterSpacing = 6.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 5.sp
                 ),
-                color = MaterialTheme.colorScheme.onBackground
+                color = extended.textPrimary
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = stringResource(R.string.tagline),
-                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.5.sp),
-                color = primary
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 2.2.sp
+                ),
+                color = extended.gradientStart
             )
 
             Spacer(modifier = Modifier.height(40.dp))
 
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .width(180.dp)
-                    .height(3.dp)
-                    .clip(CircleShape),
-                color = primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = stringResource(R.string.splash_loading),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            BrandProgressBar(
+                progress = fadeAlpha.value.coerceIn(0.15f, 1f),
+                modifier = Modifier.width(180.dp)
             )
         }
     }

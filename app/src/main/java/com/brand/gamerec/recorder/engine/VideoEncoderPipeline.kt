@@ -39,6 +39,7 @@ class VideoEncoderPipeline(
     private var virtualDisplay: VirtualDisplay? = null
 
     private val running = AtomicBoolean(false)
+    private val eosSignaled = AtomicBoolean(false)
     private var drainThread: Thread? = null
 
     var activeCodec: VideoCodec = config.codec
@@ -84,6 +85,7 @@ class VideoEncoderPipeline(
             null
         )
 
+        eosSignaled.set(false)
         running.set(true)
         drainThread = Thread(::drainLoop, "CapturaVideoDrain").apply {
             priority = Thread.MAX_PRIORITY
@@ -144,29 +146,60 @@ class VideoEncoderPipeline(
         }
     }
 
-    fun stopAndRelease() {
-        running.set(false)
-        runCatching {
-            virtualDisplay?.setSurface(null)
-            virtualDisplay?.release()
-        }
-        virtualDisplay = null
+    /**
+     * Step 1: Signal end-of-stream to the hardware video encoder before tearing down VirtualDisplay.
+     */
+    fun signalEndOfStream() {
+        if (!eosSignaled.compareAndSet(false, true)) return
+        Log.i(TAG, "Step 1: Signaling video encoder EOS (signalEndOfInputStream)")
+        runCatching { eglCompositor?.setPaused(true) }
+        runCatching { codec?.signalEndOfInputStream() }
+            .onFailure { Log.w(TAG, "signalEndOfInputStream warning", it) }
+    }
 
+    /**
+     * Steps 2 & 3: Wait for video encoder drain loop to observe BUFFER_FLAG_END_OF_STREAM,
+     * then stop and release the video encoder codec and EGL resources.
+     */
+    fun drainToEosAndReleaseCodec() {
+        Log.i(TAG, "Step 2: Waiting for video encoder drain until BUFFER_FLAG_END_OF_STREAM")
+        running.set(false)
+        runCatching { drainThread?.join(EOS_JOIN_TIMEOUT_MS) }
+            .onFailure { Log.w(TAG, "Video drainThread join interrupted", it) }
+        drainThread = null
+
+        Log.i(TAG, "Step 3: Stopping and releasing video encoder codec")
         runCatching { eglCompositor?.release() }
         eglCompositor = null
         displayInputSurface = null
 
-        runCatching { codec?.signalEndOfInputStream() }
-        runCatching { drainThread?.join(1500L) }
-        drainThread = null
-
         runCatching { codec?.stop() }
+            .onFailure { Log.w(TAG, "Video codec.stop() warning", it) }
         runCatching { codec?.release() }
+            .onFailure { Log.w(TAG, "Video codec.release() warning", it) }
         codec = null
 
         runCatching { encoderInputSurface?.release() }
         encoderInputSurface = null
-        Log.i(TAG, "Video pipeline stopped and released")
+        Log.i(TAG, "Step 3: Video encoder stopped and released")
+    }
+
+    /**
+     * Step 7: Detach surface and release VirtualDisplay after muxer & storage finalization.
+     */
+    fun releaseVirtualDisplay() {
+        Log.i(TAG, "Step 7: Releasing VirtualDisplay")
+        runCatching {
+            virtualDisplay?.setSurface(null)
+            virtualDisplay?.release()
+        }.onFailure { Log.w(TAG, "VirtualDisplay release warning", it) }
+        virtualDisplay = null
+    }
+
+    fun stopAndRelease() {
+        signalEndOfStream()
+        drainToEosAndReleaseCodec()
+        releaseVirtualDisplay()
     }
 
     private fun createAndConfigureEncoder(): MediaCodec {
@@ -215,12 +248,26 @@ class VideoEncoderPipeline(
     private fun drainLoop() {
         val encoder = codec ?: return
         val bufferInfo = MediaCodec.BufferInfo()
+        var eosSeen = false
+        var eosDeadlineNs = 0L
 
         try {
-            while (running.get()) {
+            while (true) {
+                val isFinishing = !running.get() || eosSignaled.get()
+                if (isFinishing && eosDeadlineNs == 0L) {
+                    eosDeadlineNs = System.nanoTime() + EOS_DRAIN_DEADLINE_NS
+                }
+                if (isFinishing && System.nanoTime() > eosDeadlineNs) {
+                    Log.w(TAG, "Step 2: Video EOS drain deadline reached without BUFFER_FLAG_END_OF_STREAM")
+                    break
+                }
+
                 val outputIndex = encoder.dequeueOutputBuffer(bufferInfo, DRAIN_TIMEOUT_US)
                 when {
-                    outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                    outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                        // Keep polling while draining EOS so BUFFER_FLAG_END_OF_STREAM is observed.
+                        Unit
+                    }
                     outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         muxerCoordinator.addVideoTrack(encoder.outputFormat)
                     }
@@ -240,37 +287,22 @@ class VideoEncoderPipeline(
                         }
                         encoder.releaseOutputBuffer(outputIndex, false)
                         if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                            eosSeen = true
+                            Log.i(TAG, "Step 2: Video BUFFER_FLAG_END_OF_STREAM observed")
                             break
                         }
                     }
                 }
             }
-
-            // Final flush on EOS
-            while (true) {
-                val outputIndex = encoder.dequeueOutputBuffer(bufferInfo, 5_000L)
-                if (outputIndex < 0) break
-                val outputBuffer = encoder.getOutputBuffer(outputIndex)
-                if (outputBuffer != null &&
-                    muxerCoordinator.isStarted &&
-                    (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 &&
-                    bufferInfo.size > 0
-                ) {
-                    val mappedPts = clock.mapVideoPtsUs(bufferInfo.presentationTimeUs)
-                    if (mappedPts != null) {
-                        bufferInfo.presentationTimeUs = mappedPts
-                        outputBuffer.position(bufferInfo.offset)
-                        outputBuffer.limit(bufferInfo.offset + bufferInfo.size)
-                        muxerCoordinator.writeVideoSample(outputBuffer, bufferInfo)
-                    }
-                }
-                encoder.releaseOutputBuffer(outputIndex, false)
-                if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
+            if (!eosSeen) {
+                Log.w(TAG, "Video drain loop exited before EOS (samples=${muxerCoordinator.totalVideoSamples})")
             }
         } catch (t: Throwable) {
-            if (running.get()) {
+            if (running.get() && !eosSignaled.get()) {
                 Log.e(TAG, "Video drain loop error", t)
                 onPipelineError(t)
+            } else {
+                Log.w(TAG, "Video drain loop exception during shutdown", t)
             }
         }
     }
@@ -278,5 +310,7 @@ class VideoEncoderPipeline(
     private companion object {
         const val TAG = "VideoEncoderPipeline"
         const val DRAIN_TIMEOUT_US = 10_000L
+        const val EOS_JOIN_TIMEOUT_MS = 5_000L
+        const val EOS_DRAIN_DEADLINE_NS = 4_500_000_000L
     }
 }

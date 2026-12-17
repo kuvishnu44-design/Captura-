@@ -9,27 +9,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -39,6 +31,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.brand.gamerec.core.permissions.PermissionState
 import com.brand.gamerec.data.repository.StorageSummary
@@ -57,8 +50,16 @@ import com.brand.gamerec.settings.VideoContainer
 import com.brand.gamerec.settings.WatermarkPosition
 import com.brand.gamerec.ui.components.EffectiveOutputCard
 import com.brand.gamerec.ui.components.VideoManualControls
-import com.brand.gamerec.ui.theme.GlassSurfaceCard
-import com.brand.gamerec.ui.theme.JetBrainsMonoFamily
+import com.brand.gamerec.ui.theme.BrandCard
+import com.brand.gamerec.ui.theme.BrandChip
+import com.brand.gamerec.ui.theme.BrandDivider
+import com.brand.gamerec.ui.theme.BrandOutlinedButton
+import com.brand.gamerec.ui.theme.BrandProgressBar
+import com.brand.gamerec.ui.theme.BrandSectionHeader
+import com.brand.gamerec.ui.theme.BrandSlider
+import com.brand.gamerec.ui.theme.BrandSwitch
+import com.brand.gamerec.ui.theme.LocalCapturaColors
+import com.brand.gamerec.ui.theme.asTabularNumeric
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -68,6 +69,7 @@ internal fun matchesSearch(query: String, vararg terms: String): Boolean {
     return terms.any { it.contains(clean, ignoreCase = true) }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun SettingsGroupCard(
     icon: ImageVector,
@@ -75,33 +77,19 @@ internal fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(bottom = 8.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = primary
-            )
-        }
-        GlassSurfaceCard(
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        BrandSectionHeader(title = title)
+        BrandCard(
+            contentPadding = PaddingValues(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .animateContentSize()
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 content = content
             )
         }
@@ -117,30 +105,32 @@ internal fun SettingSwitchRow(
     testTag: String
 ) {
     val haptics = LocalHapticFeedback.current
+    val extended = LocalCapturaColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clickable {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onCheckedChange(!checked)
             }
-            .padding(vertical = 2.dp),
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = extended.textPrimary
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = extended.textSecondary
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
-        Switch(
+        BrandSwitch(
             checked = checked,
             onCheckedChange = {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -160,23 +150,25 @@ internal fun SettingActionRow(
     onClick: () -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
+    val extended = LocalCapturaColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clickable {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
             .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
+                tint = extended.textSecondary,
+                modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
         }
@@ -184,22 +176,24 @@ internal fun SettingActionRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = extended.textPrimary
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = extended.textSecondary
             )
         }
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = extended.textSecondary,
+            modifier = Modifier.size(24.dp)
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun VideoSettingsSection(
     icon: ImageVector,
@@ -217,6 +211,7 @@ internal fun VideoSettingsSection(
     onOrientationSelected: (RecordingOrientation) -> Unit,
     onKeyframeChange: (Int) -> Unit
 ) {
+    val extended = LocalCapturaColors.current
     val showRes = matchesSearch(searchQuery, "video", "resolution", "480", "720", "1080", "1440", "4k", "native", "custom")
     val showFps = matchesSearch(searchQuery, "video", "fps", "frame rate", "24", "30", "45", "60", "90", "120", "hz")
     val showBitrate = matchesSearch(searchQuery, "video", "bitrate", "mbps", "vbr", "cbr", "quality")
@@ -254,39 +249,36 @@ internal fun VideoSettingsSection(
         }
 
         if (showContainer) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            Text("Output Container", style = MaterialTheme.typography.titleSmall)
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                VideoContainer.entries.forEachIndexed { idx, container ->
-                    SegmentedButton(
+            BrandDivider()
+            Text(
+                text = "Output Container",
+                style = MaterialTheme.typography.titleSmall,
+                color = extended.textPrimary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                VideoContainer.entries.forEach { container ->
+                    BrandChip(
+                        label = container.label,
                         selected = settings.container == container,
                         onClick = { onContainerSelected(container) },
-                        shape = SegmentedButtonDefaults.itemShape(idx, VideoContainer.entries.size),
                         modifier = Modifier.testTag("video_container_${container.name.lowercase()}")
-                    ) { Text(container.label) }
+                    )
                 }
             }
         }
 
         if (showKeyframe) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Keyframe Interval", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    text = "${settings.keyframeIntervalSec}s",
-                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            Slider(
+            BrandDivider()
+            BrandSlider(
                 value = settings.keyframeIntervalSec.toFloat(),
                 onValueChange = { onKeyframeChange(it.roundToInt()) },
                 valueRange = 1f..6f,
-                steps = 4
+                steps = 4,
+                label = "Keyframe Interval",
+                valueLabel = "${settings.keyframeIntervalSec}s"
             )
         }
     }
@@ -305,6 +297,7 @@ internal fun AudioSettingsSection(
     onSampleRateSelected: (Int) -> Unit,
     onSeparateTracksChange: (Boolean) -> Unit
 ) {
+    val extended = LocalCapturaColors.current
     val showSource = matchesSearch(searchQuery, "audio", "source", "game", "mic", "muted")
     val showGain = matchesSearch(searchQuery, "audio", "gain", "volume", "mic", "internal")
     val showNs = matchesSearch(searchQuery, "audio", "noise", "suppression", "mic")
@@ -315,13 +308,20 @@ internal fun AudioSettingsSection(
 
     SettingsGroupCard(icon = icon, title = "AUDIO ENGINE") {
         if (showSource) {
-            Text("Default Audio Source", style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Default Audio Source",
+                style = MaterialTheme.typography.titleSmall,
+                color = extended.textPrimary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 AudioSourceMode.entries.forEach { mode ->
-                    FilterChip(
+                    BrandChip(
+                        label = mode.label,
                         selected = settings.audioSourceMode == mode,
                         onClick = { onSourceSelected(mode) },
-                        label = { Text(mode.label) },
                         modifier = Modifier.testTag("audio_source_${mode.name.lowercase()}")
                     )
                 }
@@ -329,39 +329,21 @@ internal fun AudioSettingsSection(
         }
 
         if (showGain) {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Internal Game Gain", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = "${(settings.internalAudioGain * 100).roundToInt()}%",
-                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Slider(
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BrandSlider(
                     value = settings.internalAudioGain,
                     onValueChange = onInternalGainChange,
-                    valueRange = 0f..2f
+                    valueRange = 0f..2f,
+                    label = "Internal Game Gain",
+                    valueLabel = "${(settings.internalAudioGain * 100).roundToInt()}%"
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Microphone Gain", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = "${(settings.micAudioGain * 100).roundToInt()}%",
-                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Slider(
+                BrandSlider(
                     value = settings.micAudioGain,
                     onValueChange = onMicGainChange,
-                    valueRange = 0f..2f
+                    valueRange = 0f..2f,
+                    label = "Microphone Gain",
+                    valueLabel = "${(settings.micAudioGain * 100).roundToInt()}%"
                 )
             }
         }
@@ -377,15 +359,22 @@ internal fun AudioSettingsSection(
         }
 
         if (showRate) {
-            Text("Sample Rate", style = MaterialTheme.typography.titleSmall)
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                AudioSampleRate.entries.forEachIndexed { idx, rate ->
-                    SegmentedButton(
+            Text(
+                text = "Sample Rate",
+                style = MaterialTheme.typography.titleSmall,
+                color = extended.textPrimary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AudioSampleRate.entries.forEach { rate ->
+                    BrandChip(
+                        label = rate.label,
                         selected = settings.audioSampleRateHz == rate.hz,
                         onClick = { onSampleRateSelected(rate.hz) },
-                        shape = SegmentedButtonDefaults.itemShape(idx, AudioSampleRate.entries.size),
                         modifier = Modifier.testTag("audio_rate_${rate.hz}")
-                    ) { Text(rate.label) }
+                    )
                 }
             }
         }
@@ -423,6 +412,7 @@ internal fun RecordingControlsSection(
     onLowStorageThresholdChange: (Int) -> Unit,
     onPauseOnCallChange: (Boolean) -> Unit
 ) {
+    val extended = LocalCapturaColors.current
     val showCountdown = matchesSearch(searchQuery, "recording", "countdown", "timer", "delay")
     val showStopMethods = matchesSearch(
         searchQuery,
@@ -451,22 +441,29 @@ internal fun RecordingControlsSection(
 
     SettingsGroupCard(icon = icon, title = "RECORDING & STOP METHODS") {
         if (showCountdown) {
-            Text("Countdown Length", style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = "Countdown Length",
+                style = MaterialTheme.typography.titleSmall,
+                color = extended.textPrimary
+            )
             val countdownChoices = listOf(0, 3, 5, 10)
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                countdownChoices.forEachIndexed { idx, sec ->
-                    SegmentedButton(
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                countdownChoices.forEach { sec ->
+                    BrandChip(
+                        label = if (sec == 0) "Off" else "${sec}s",
                         selected = settings.countdownSeconds == sec,
                         onClick = { onCountdownSelected(sec) },
-                        shape = SegmentedButtonDefaults.itemShape(idx, countdownChoices.size),
                         modifier = Modifier.testTag("recording_countdown_${sec}s")
-                    ) { Text(if (sec == 0) "Off" else "${sec}s") }
+                    )
                 }
             }
         }
 
         if (showStopMethods) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BrandDivider()
             if (!permissionState.isNoOverlayMode) {
                 SettingSwitchRow(
                     title = "Floating Bubble Controls",
@@ -479,7 +476,7 @@ internal fun RecordingControlsSection(
                 Text(
                     text = "No-Overlay Mode Active — Start, Pause, and Stop anytime via Ongoing Notification, Quick Settings Tile, Shake-to-Stop, or inside Captura.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    color = extended.textSecondary
                 )
             }
             SettingSwitchRow(
@@ -504,24 +501,13 @@ internal fun RecordingControlsSection(
                 testTag = "stop_method_shake_switch"
             )
             AnimatedVisibility(visible = overlayConfig.shakeToStopEnabled) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Shake Sensitivity", style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            text = String.format(Locale.US, "%.1f G", overlayConfig.shakeSensitivityG),
-                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Slider(
-                        value = overlayConfig.shakeSensitivityG,
-                        onValueChange = onShakeSensitivityChange,
-                        valueRange = 1.2f..3.2f
-                    )
-                }
+                BrandSlider(
+                    value = overlayConfig.shakeSensitivityG,
+                    onValueChange = onShakeSensitivityChange,
+                    valueRange = 1.2f..3.2f,
+                    label = "Shake Sensitivity",
+                    valueLabel = String.format(Locale.US, "%.1f G", overlayConfig.shakeSensitivityG)
+                )
             }
             SettingActionRow(
                 title = "Quick Settings Tile",
@@ -532,7 +518,7 @@ internal fun RecordingControlsSection(
         }
 
         if (showFacecam) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BrandDivider()
             SettingSwitchRow(
                 title = "Facecam (Recording Composition)",
                 subtitle = if (permissionState.isNoOverlayMode) {
@@ -545,14 +531,21 @@ internal fun RecordingControlsSection(
                 testTag = "recording_facecam_switch"
             )
             AnimatedVisibility(visible = settings.facecamEnabled) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Facecam Corner", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Facecam Corner",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = extended.textPrimary
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         WatermarkPosition.entries.forEach { corner ->
-                            FilterChip(
+                            BrandChip(
+                                label = corner.label,
                                 selected = settings.facecamCorner == corner,
-                                onClick = { onFacecamCornerSelected(corner) },
-                                label = { Text(corner.label) }
+                                onClick = { onFacecamCornerSelected(corner) }
                             )
                         }
                     }
@@ -561,7 +554,7 @@ internal fun RecordingControlsSection(
         }
 
         if (showSafety) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BrandDivider()
             SettingSwitchRow(
                 title = "Auto-Stop on Low Storage",
                 subtitle = "Safely finalize file before free device space drops below ${settings.lowStorageThresholdMb} MB",
@@ -570,24 +563,13 @@ internal fun RecordingControlsSection(
                 testTag = "recording_low_storage_switch"
             )
             AnimatedVisibility(visible = settings.autoStopLowStorageEnabled) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Minimum Free Buffer", style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            text = "${settings.lowStorageThresholdMb} MB",
-                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Slider(
-                        value = settings.lowStorageThresholdMb.toFloat(),
-                        onValueChange = { onLowStorageThresholdChange(it.roundToInt()) },
-                        valueRange = 100f..1000f
-                    )
-                }
+                BrandSlider(
+                    value = settings.lowStorageThresholdMb.toFloat(),
+                    onValueChange = { onLowStorageThresholdChange(it.roundToInt()) },
+                    valueRange = 100f..1000f,
+                    label = "Minimum Free Buffer",
+                    valueLabel = "${settings.lowStorageThresholdMb} MB"
+                )
             }
             SettingSwitchRow(
                 title = "Pause on Incoming Call",
@@ -614,8 +596,9 @@ internal fun StorageSettingsSection(
     onCleanUpNow: () -> Unit
 ) {
     val context = LocalContext.current
+    val extended = LocalCapturaColors.current
     val showFolder = matchesSearch(searchQuery, "storage", "folder", "path", "movies", "captura")
-    val showTemplate = matchesSearch(searchQuery, "storage", "filename", "template", "game", "date", "time")
+    val showTemplate = matchesSearch(searchQuery, "storage", "filename", "template", "date", "time")
     val showUsage = matchesSearch(searchQuery, "storage", "usage", "space", "free", "gb", "mb")
     val showAutoDelete = matchesSearch(searchQuery, "storage", "auto-delete", "cleanup", "old", "days")
 
@@ -627,24 +610,26 @@ internal fun StorageSettingsSection(
             val freeText = Formatter.formatShortFileSize(context, storageSummary.deviceFreeBytes)
             val total = storageSummary.deviceTotalBytes.coerceAtLeast(1L).toFloat()
             val usedFraction = ((total - storageSummary.deviceFreeBytes) / total).coerceIn(0f, 1f)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Captura Clips Used: $usedText", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = "Captura Clips Used: $usedText",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = extended.textPrimary
+                    )
                     Text(
                         text = "$freeText Free",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.labelLarge.asTabularNumeric().copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = extended.gradientStart
                     )
                 }
-                LinearProgressIndicator(
-                    progress = { usedFraction },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                )
+                BrandProgressBar(progress = usedFraction, height = 6.dp)
             }
         }
 
@@ -671,7 +656,7 @@ internal fun StorageSettingsSection(
         }
 
         if (showAutoDelete) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BrandDivider()
             SettingSwitchRow(
                 title = "Auto-Delete Old Recordings",
                 subtitle = "Flag clips older than ${storageSettings.autoDeleteDays} days for cleanup",
@@ -680,33 +665,22 @@ internal fun StorageSettingsSection(
                 testTag = "storage_auto_delete_switch"
             )
             AnimatedVisibility(visible = storageSettings.autoDeleteEnabled) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Retention Window", style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            text = "${storageSettings.autoDeleteDays} days",
-                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Slider(
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BrandSlider(
                         value = storageSettings.autoDeleteDays.toFloat(),
                         onValueChange = { onAutoDeleteDaysChange(it.roundToInt()) },
-                        valueRange = 7f..180f
+                        valueRange = 7f..180f,
+                        label = "Retention Window",
+                        valueLabel = "${storageSettings.autoDeleteDays} days"
                     )
-                    OutlinedButton(
+                    BrandOutlinedButton(
+                        text = "Clean Up Older Than ${storageSettings.autoDeleteDays} Days",
+                        icon = Icons.Outlined.CleaningServices,
                         onClick = onCleanUpNow,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("storage_cleanup_now_button")
-                    ) {
-                        Icon(Icons.Filled.CleaningServices, null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Clean Up Older Than ${storageSettings.autoDeleteDays} Days")
-                    }
+                    )
                 }
             }
         }

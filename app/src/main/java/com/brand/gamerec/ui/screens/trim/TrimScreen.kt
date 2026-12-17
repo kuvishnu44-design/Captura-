@@ -6,13 +6,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -23,41 +23,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,7 +61,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -85,11 +69,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.ui.PlayerView
 import com.brand.gamerec.recorder.trim.TrimExportMode
 import com.brand.gamerec.recorder.trim.ZoomWindow
-import com.brand.gamerec.ui.theme.JetBrainsMonoFamily
+import com.brand.gamerec.ui.theme.BrandButton
+import com.brand.gamerec.ui.theme.BrandCard
+import com.brand.gamerec.ui.theme.BrandCardShape
+import com.brand.gamerec.ui.theme.BrandChip
+import com.brand.gamerec.ui.theme.BrandLoadingView
+import com.brand.gamerec.ui.theme.BrandOutlinedButton
+import com.brand.gamerec.ui.theme.BrandProgressBar
+import com.brand.gamerec.ui.theme.BrandSectionHeader
+import com.brand.gamerec.ui.theme.BrandTopBar
+import com.brand.gamerec.ui.theme.LocalCapturaColors
+import com.brand.gamerec.ui.theme.asTabularNumeric
 import java.util.Locale
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrimScreen(
     onNavigateBack: () -> Unit,
@@ -99,6 +92,7 @@ fun TrimScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val extended = LocalCapturaColors.current
 
     LaunchedEffect((uiState as? TrimUiState.Ready)?.exportError) {
         val err = (uiState as? TrimUiState.Ready)?.exportError ?: return@LaunchedEffect
@@ -110,57 +104,24 @@ fun TrimScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("trim_screen"),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = extended.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                ),
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier.testTag("trim_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                title = {
-                    val title = (uiState as? TrimUiState.Ready)?.recording?.title ?: "Precision Trimmer"
-                    Column {
-                        Text(
-                            text = "Precision Trimmer",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
+            val ready = uiState as? TrimUiState.Ready
+            BrandTopBar(
+                title = "Precision Trimmer",
+                subtitle = ready?.recording?.title,
+                onNavigateBack = onNavigateBack,
                 actions = {
-                    val ready = uiState as? TrimUiState.Ready
-                    Button(
+                    BrandButton(
+                        text = "Export",
+                        icon = Icons.Outlined.ContentCut,
                         onClick = viewModel::startExport,
                         enabled = ready != null && ready.exportWorkId == null,
                         modifier = Modifier
                             .padding(end = 8.dp)
                             .testTag("trim_export_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ContentCut,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Export")
-                    }
+                    )
                 }
             )
         }
@@ -173,7 +134,7 @@ fun TrimScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    BrandLoadingView(message = "Loading trimmer…")
                 }
             }
 
@@ -182,18 +143,28 @@ fun TrimScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(24.dp),
+                        .padding(20.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = state.message,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = onNavigateBack) {
-                            Text("Go Back")
+                    BrandCard(
+                        borderColor = extended.recordRed,
+                        contentPadding = PaddingValues(24.dp),
+                        modifier = Modifier.widthIn(max = 460.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Text(
+                                text = state.message,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = extended.recordRed
+                            )
+                            BrandButton(
+                                text = "Go Back",
+                                onClick = onNavigateBack
+                            )
                         }
                     }
                 }
@@ -220,13 +191,13 @@ private fun TrimEditorContent(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val primary = MaterialTheme.colorScheme.primary
+    val extended = LocalCapturaColors.current
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
@@ -235,162 +206,150 @@ private fun TrimEditorContent(
         ) {
             // Export success banner
             if (state.exportCompletedClipId != null) {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                BrandCard(
+                    backgroundColor = extended.surface,
+                    borderColor = extended.success.copy(alpha = 0.55f),
+                    contentPadding = PaddingValues(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.CheckCircle,
+                                imageVector = Icons.Outlined.CheckCircle,
                                 contentDescription = null,
-                                tint = primary
+                                tint = extended.success,
+                                modifier = Modifier.size(24.dp)
                             )
                             Text(
                                 text = "Saved to Library",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = extended.textPrimary
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (state.exportMode != TrimExportMode.GIF) {
-                                TextButton(
+                                BrandOutlinedButton(
+                                    text = "Play",
                                     onClick = { onOpenClipInPlayer(state.exportCompletedClipId) },
                                     modifier = Modifier.testTag("trim_open_exported_player")
-                                ) {
-                                    Text("Play")
-                                }
+                                )
                             }
-                            TextButton(onClick = onNavigateBack) {
-                                Text("Library")
-                            }
+                            BrandOutlinedButton(
+                                text = "Library",
+                                onClick = onNavigateBack
+                            )
                         }
                     }
                 }
             }
 
             // Video Preview Viewport
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = Color.Black,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
+                    .clip(BrandCardShape)
+                    .background(Color.Black)
+                    .border(1.dp, extended.cardBorder, BrandCardShape)
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    AndroidView(
-                        factory = { ctx ->
-                            PlayerView(ctx).apply {
-                                useController = false
-                                layoutParams = ViewGroup.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT
-                                )
-                                player = viewModel.exoPlayer
-                            }
-                        },
-                        update = { pv ->
-                            if (pv.player !== viewModel.exoPlayer) {
-                                pv.player = viewModel.exoPlayer
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize()
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            useController = false
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            player = viewModel.exoPlayer
+                        }
+                    },
+                    update = { pv ->
+                        if (pv.player !== viewModel.exoPlayer) {
+                            pv.player = viewModel.exoPlayer
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Playhead timestamp pill
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(extended.surface.copy(alpha = 0.85f))
+                        .border(1.dp, extended.cardBorder, RoundedCornerShape(8.dp))
+                ) {
+                    Text(
+                        text = formatPreciseTime(state.currentPositionMs),
+                        style = MaterialTheme.typography.labelMedium.asTabularNumeric().copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = extended.textPrimary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
+                }
 
-                    // Playhead timestamp pill
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color.Black.copy(alpha = 0.72f),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(10.dp)
-                    ) {
-                        Text(
-                            text = formatPreciseTime(state.currentPositionMs),
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily),
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    // Selection duration pill
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = primary.copy(alpha = 0.9f),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(10.dp)
-                    ) {
-                        val selectedDuration = (state.endMs - state.startMs).coerceAtLeast(0L)
-                        Text(
-                            text = "Clip ${formatPreciseTime(selectedDuration)}",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = JetBrainsMonoFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
+                // Selection duration pill
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(extended.surface.copy(alpha = 0.90f))
+                        .border(1.dp, extended.cardBorder, RoundedCornerShape(8.dp))
+                ) {
+                    val selectedDuration = (state.endMs - state.startMs).coerceAtLeast(0L)
+                    Text(
+                        text = "Clip ${formatPreciseTime(selectedDuration)}",
+                        style = MaterialTheme.typography.labelMedium.asTabularNumeric().copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = extended.gradientStart,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
             }
 
             // Transport & Preview Range Controls
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
+                BrandButton(
+                    text = if (state.isPlaying) "Pause" else "Play",
+                    icon = if (state.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                     onClick = viewModel::togglePlayPause,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("trim_play_pause_button")
-                ) {
-                    Icon(
-                        imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (state.isPlaying) "Pause" else "Play")
-                }
+                )
 
-                OutlinedButton(
+                BrandOutlinedButton(
+                    text = "Preview Selection",
+                    icon = Icons.Outlined.Replay,
                     onClick = viewModel::previewSelectedRange,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("trim_preview_range_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Replay,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Preview Selection")
-                }
+                )
             }
 
-            // Zoom Mode Bar
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainer,
+            // Zoom Mode Bar & Filmstrip
+            BrandCard(
+                contentPadding = PaddingValues(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -398,27 +357,28 @@ private fun TrimEditorContent(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.ZoomIn,
+                                imageVector = Icons.Outlined.ZoomIn,
                                 contentDescription = null,
-                                tint = primary,
-                                modifier = Modifier.size(18.dp)
+                                tint = extended.textSecondary,
+                                modifier = Modifier.size(24.dp)
                             )
                             Text(
                                 text = "Precise Timeline Zoom",
-                                style = MaterialTheme.typography.titleSmall
+                                style = MaterialTheme.typography.titleSmall,
+                                color = extended.textPrimary
                             )
                         }
                         Text(
                             text = "${formatPreciseTime(state.zoomWindow.startMs)} – ${formatPreciseTime(state.zoomWindow.endMs)}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelMedium.asTabularNumeric().copy(
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = extended.textSecondary
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(8.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -426,15 +386,10 @@ private fun TrimEditorContent(
                     ) {
                         listOf(1f, 2f, 4f, 8f).forEach { factor ->
                             val selected = kotlin.math.abs(state.zoomFactor - factor) < 0.05f
-                            FilterChip(
+                            BrandChip(
+                                label = "${factor.toInt()}x",
                                 selected = selected,
                                 onClick = { viewModel.setZoomFactor(factor) },
-                                label = {
-                                    Text(
-                                        text = "${factor.toInt()}x",
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("trim_zoom_${factor.toInt()}x")
@@ -442,9 +397,6 @@ private fun TrimEditorContent(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Filmstrip Timeline with draggable start & end handles
                     FilmstripTrimTimeline(
                         thumbnails = state.thumbnails,
                         isLoadingThumbnails = state.isLoadingThumbnails,
@@ -453,15 +405,12 @@ private fun TrimEditorContent(
                         endMs = state.endMs,
                         currentPositionMs = state.currentPositionMs,
                         keyframesMs = state.keyframesMs,
-                        accentColor = primary,
+                        accentColor = extended.gradientStart,
                         onStartMsChanged = viewModel::updateStartMs,
                         onEndMsChanged = viewModel::updateEndMs,
                         onSeek = viewModel::seekTo
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Fine-tune +/- 100ms steppers & handle readouts
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -484,94 +433,68 @@ private fun TrimEditorContent(
                     }
 
                     if (state.exportMode == TrimExportMode.LOSSLESS && state.keyframesMs.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "Lossless keyframe snap: starts at ${formatPreciseTime(state.snappedPreviewRange.startMs)} (nearest preceding I-frame)",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = extended.textSecondary
                         )
                     }
                 }
             }
 
             // Export Mode Selector
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainer,
+            BrandSectionHeader(title = "Export Mode")
+            BrandCard(
+                contentPadding = PaddingValues(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "Export Mode",
-                        style = MaterialTheme.typography.titleSmall
-                    )
-
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TrimExportMode.entries.forEach { mode ->
                         val selected = state.exportMode == mode
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
+                        BrandCard(
+                            backgroundColor = extended.surface,
+                            borderColor = if (selected) extended.gradientStart else extended.cardBorder,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            onClick = { viewModel.setExportMode(mode) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.medium)
-                                .border(
-                                    width = if (selected) 1.5.dp else 0.dp,
-                                    color = if (selected) primary else Color.Transparent,
-                                    shape = MaterialTheme.shapes.medium
-                                )
-                                .clickable { viewModel.setExportMode(mode) }
                                 .testTag("trim_mode_${mode.name}")
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                Text(
-                                    text = mode.label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
-                                Text(
-                                    text = mode.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
-                            }
+                            Text(
+                                text = mode.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (selected) extended.gradientStart else extended.textPrimary
+                            )
+                            Text(
+                                text = mode.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extended.textSecondary
+                            )
                         }
                     }
 
-                    // Save as New vs Replace Original
                     if (state.exportMode != TrimExportMode.GIF) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            SegmentedButton(
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            BrandChip(
+                                label = "Save as New",
                                 selected = !state.replaceOriginal,
                                 onClick = { viewModel.setReplaceOriginal(false) },
-                                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                                modifier = Modifier.testTag("trim_save_as_new")
-                            ) {
-                                Text("Save as New")
-                            }
-                            SegmentedButton(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("trim_save_as_new")
+                            )
+                            BrandChip(
+                                label = "Replace Original",
                                 selected = state.replaceOriginal,
                                 onClick = { viewModel.setReplaceOriginal(true) },
-                                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                                modifier = Modifier.testTag("trim_replace_original")
-                            ) {
-                                Text("Replace Original")
-                            }
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("trim_replace_original")
+                            )
                         }
                     }
                 }
@@ -585,35 +508,53 @@ private fun TrimEditorContent(
     if (state.exportWorkId != null) {
         AlertDialog(
             onDismissRequest = { /* Keep modal until cancelled or complete */ },
-            title = { Text("Exporting ${state.exportMode.label}") },
+            shape = BrandCardShape,
+            containerColor = extended.card,
+            titleContentColor = extended.textPrimary,
+            textContentColor = extended.textSecondary,
+            title = {
+                Text(
+                    text = "Exporting ${state.exportMode.label}",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.SemiBold
+                    )
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = state.exportStatusText.ifBlank { "Processing..." },
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = extended.textSecondary
                     )
                     if (state.exportProgressPct > 0) {
-                        LinearProgressIndicator(
-                            progress = { state.exportProgressPct / 100f },
-                            modifier = Modifier.fillMaxWidth()
+                        BrandProgressBar(
+                            progress = state.exportProgressPct / 100f,
+                            height = 6.dp
                         )
                         Text(
                             text = "${state.exportProgressPct}%",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily),
-                            color = primary
+                            style = MaterialTheme.typography.labelLarge.asTabularNumeric().copy(
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = extended.gradientStart
                         )
                     } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        CircularProgressIndicator(
+                            color = extended.gradientStart,
+                            trackColor = extended.cardBorder,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(28.dp)
+                        )
                     }
                 }
             },
             confirmButton = {
-                TextButton(
+                BrandOutlinedButton(
+                    text = "Cancel",
                     onClick = viewModel::cancelExport,
                     modifier = Modifier.testTag("trim_cancel_export_button")
-                ) {
-                    Text("Cancel")
-                }
+                )
             }
         )
     }
@@ -720,7 +661,6 @@ private fun FilmstripTrimTimeline(
                     )
                 }
 
-                // Keyframe dots along bottom edge
                 keyframesMs.forEach { kf ->
                     if (kf in zoomWindow.startMs..zoomWindow.endMs) {
                         val kx = msToX(kf)
@@ -732,7 +672,6 @@ private fun FilmstripTrimTimeline(
                     }
                 }
 
-                // Top & bottom neon border between handles
                 val rectW = (endX - startX).coerceAtLeast(2f)
                 drawRect(
                     color = accentColor,
@@ -745,7 +684,6 @@ private fun FilmstripTrimTimeline(
                     size = androidx.compose.ui.geometry.Size(rectW, 4f)
                 )
 
-                // Playhead line
                 drawLine(
                     color = Color.White,
                     start = Offset(playheadX, 0f),
@@ -796,7 +734,7 @@ private fun FilmstripTrimTimeline(
                     modifier = Modifier
                         .size(width = 3.dp, height = 24.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onPrimary)
+                        .background(Color(0xFF05060C))
                 )
             }
         }
@@ -842,7 +780,7 @@ private fun FilmstripTrimTimeline(
                     modifier = Modifier
                         .size(width = 3.dp, height = 24.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onPrimary)
+                        .background(Color(0xFF05060C))
                 )
             }
         }
@@ -857,25 +795,29 @@ private fun HandleFineTuneControl(
     onPlus: () -> Unit,
     testTagPrefix: String
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val extended = LocalCapturaColors.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Text(
             text = "$label ${formatPreciseTime(timeMs)}",
-            style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily),
-            color = MaterialTheme.colorScheme.onSurface
+            style = MaterialTheme.typography.labelLarge.asTabularNumeric().copy(
+                fontWeight = FontWeight.SemiBold
+            ),
+            color = extended.textPrimary
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BrandOutlinedButton(
+                text = "-0.1s",
                 onClick = onMinus,
                 modifier = Modifier.testTag("${testTagPrefix}_minus_100ms")
-            ) {
-                Text("-0.1s", style = MaterialTheme.typography.labelSmall)
-            }
-            OutlinedButton(
+            )
+            BrandOutlinedButton(
+                text = "+0.1s",
                 onClick = onPlus,
                 modifier = Modifier.testTag("${testTagPrefix}_plus_100ms")
-            ) {
-                Text("+0.1s", style = MaterialTheme.typography.labelSmall)
-            }
+            )
         }
     }
 }

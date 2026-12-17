@@ -8,45 +8,38 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Colorize
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Feedback
-import androidx.compose.material.icons.filled.Gavel
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Policy
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.SaveAlt
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.StarRate
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Colorize
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Feedback
+import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Policy
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.SaveAlt
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.StarRate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +50,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.brand.gamerec.R
 import com.brand.gamerec.core.integrity.AppIntegrityStatus
 import com.brand.gamerec.core.permissions.PermissionGrantStatus
@@ -71,7 +66,12 @@ import com.brand.gamerec.settings.ThemeConfig
 import com.brand.gamerec.settings.ThemeMode
 import com.brand.gamerec.settings.WatermarkConfig
 import com.brand.gamerec.settings.WatermarkMode
-import com.brand.gamerec.ui.theme.LiveThemePreviewCard
+import com.brand.gamerec.ui.theme.BrandCard
+import com.brand.gamerec.ui.theme.BrandChip
+import com.brand.gamerec.ui.theme.BrandChipShape
+import com.brand.gamerec.ui.theme.BrandDivider
+import com.brand.gamerec.ui.theme.BrandLogoMark
+import com.brand.gamerec.ui.theme.BrandOutlinedButton
 import com.brand.gamerec.ui.theme.LocalCapturaColors
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -88,139 +88,204 @@ internal fun AppearanceAndWatermarkSection(
     onOpenWatermarkStudio: () -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
+    val extended = LocalCapturaColors.current
     val presets = AccentPreset.entries.filter { it != AccentPreset.CUSTOM }
 
     val showSurface = matchesSearch(searchQuery, "appearance", "theme", "surface", "amoled", "dark", "light", "system")
     val showAccent = matchesSearch(searchQuery, "appearance", "accent", "color", "neon", "cyber", "toxic", "crimson", "sunset", "ice", "purple", "gold", "hex", "gradient")
-    val showFont = matchesSearch(searchQuery, "appearance", "font", "typography", "orbitron", "chakra", "rajdhani", "space grotesk", "mono")
+    val showFont = matchesSearch(searchQuery, "appearance", "font", "typography", "sora", "dm sans", "studio", "jakarta", "orbitron", "chakra", "rajdhani", "inter", "space grotesk", "mono")
     val showIcons = matchesSearch(searchQuery, "appearance", "icon", "launcher", "alternate", "stealth", "crimson", "gold")
     val showWatermark = matchesSearch(searchQuery, "appearance", "watermark", "logo", "text", "image", "none")
 
     if (!(showSurface || showAccent || showFont || showIcons || showWatermark)) return
 
     SettingsGroupCard(
-        icon = Icons.Filled.Palette,
+        icon = Icons.Outlined.Palette,
         title = stringResource(R.string.settings_theme_section).uppercase()
     ) {
-        // Live Theme Preview Banner
-        LiveThemePreviewCard(themeConfig = themeConfig)
+        // Live Theme Preview Card (flat surface, 1dp border, no glow)
+        BrandCard(
+            backgroundColor = extended.surface,
+            borderColor = extended.cardBorder,
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                BrandLogoMark(size = 40.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "CAPTURA",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.4.sp
+                        ),
+                        color = extended.textPrimary
+                    )
+                    Text(
+                        text = "${themeConfig.themeMode.label} • ${themeConfig.accentPreset.label} • ${themeConfig.fontChoice.label}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extended.textSecondary
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                themeConfig.activeAccentColor,
+                                themeConfig.activeSecondaryColor
+                            )
+                        )
+                    )
+            )
+        }
 
         if (showSurface) {
-            Text(stringResource(R.string.settings_theme_mode), style = MaterialTheme.typography.titleSmall)
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(
+            Text(
+                text = stringResource(R.string.settings_theme_mode),
+                style = MaterialTheme.typography.titleSmall,
+                color = extended.textPrimary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ThemeMode.entries.forEach { mode ->
+                    BrandChip(
+                        label = mode.label,
                         selected = themeConfig.themeMode == mode,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onThemeModeSelected(mode)
                         },
-                        shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
                         modifier = Modifier.testTag("theme_mode_${mode.name.lowercase()}")
-                    ) {
-                        Text(mode.label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                    }
+                    )
                 }
             }
         }
 
         if (showAccent) {
-            Text("Theme Presets & Gradient Accents", style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = "Theme Presets & Gradient Accents",
+                style = MaterialTheme.typography.titleSmall,
+                color = extended.textPrimary
+            )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 presets.forEach { preset ->
                     val isSelected = themeConfig.accentPreset == preset
-                    Surface(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onAccentPresetSelected(preset)
-                        },
-                        shape = CircleShape,
-                        color = if (isSelected) preset.color.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    val swatchGradient = Brush.horizontalGradient(listOf(preset.color, preset.secondaryColor))
+                    Row(
                         modifier = Modifier
-                            .border(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                brush = Brush.linearGradient(listOf(preset.color, preset.secondaryColor)),
-                                shape = CircleShape
-                            )
-                            .testTag("accent_preset_${preset.name.lowercase()}")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(preset.color, preset.secondaryColor))),
-                                contentAlignment = Alignment.Center
-                            ) {
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 38.dp)
+                            .clip(BrandChipShape)
+                            .then(
                                 if (isSelected) {
-                                    Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                    Modifier.background(swatchGradient, BrandChipShape)
+                                } else {
+                                    Modifier
+                                        .background(extended.card, BrandChipShape)
+                                        .border(1.dp, extended.cardBorder, BrandChipShape)
                                 }
-                            }
-                            Text(
-                                text = preset.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) preset.color else MaterialTheme.colorScheme.onSurface
                             )
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onAccentPresetSelected(preset)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .testTag("accent_preset_${preset.name.lowercase()}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isSelected) Brush.horizontalGradient(listOf(Color(0xFF05060C), Color(0xFF05060C)))
+                                    else swatchGradient
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(10.dp)
+                                )
+                            }
                         }
+                        Text(
+                            text = preset.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isSelected) Color(0xFF05060C) else extended.textSecondary
+                        )
                     }
                 }
 
                 val isCustom = themeConfig.accentPreset == AccentPreset.CUSTOM
-                Surface(
-                    onClick = { onOpenCustomAccentHex() },
-                    shape = CircleShape,
-                    color = if (isCustom) {
-                        Color(themeConfig.customAccentHex).copy(alpha = 0.18f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
+                Row(
                     modifier = Modifier
-                        .border(
-                            width = if (isCustom) 1.5.dp else 1.dp,
-                            color = if (isCustom) Color(themeConfig.customAccentHex) else MaterialTheme.colorScheme.outline,
-                            shape = CircleShape
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 38.dp)
+                        .clip(BrandChipShape)
+                        .then(
+                            if (isCustom) {
+                                Modifier.background(extended.primaryGradient, BrandChipShape)
+                            } else {
+                                Modifier
+                                    .background(extended.card, BrandChipShape)
+                                    .border(1.dp, extended.cardBorder, BrandChipShape)
+                            }
                         )
-                        .testTag("accent_preset_custom")
+                        .clickable { onOpenCustomAccentHex() }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .testTag("accent_preset_custom"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Colorize,
-                            contentDescription = "Custom dual gradient hex",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Custom Dual",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Outlined.Colorize,
+                        contentDescription = "Custom dual gradient hex",
+                        tint = if (isCustom) Color(0xFF05060C) else extended.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Custom Dual",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isCustom) Color(0xFF05060C) else extended.textSecondary
+                    )
                 }
             }
         }
 
         if (showFont) {
-            Text(stringResource(R.string.settings_font_choice), style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = stringResource(R.string.settings_font_choice),
+                style = MaterialTheme.typography.titleSmall,
+                color = extended.textPrimary
+            )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FontChoice.entries.forEach { font ->
-                    FilterChip(
+                    BrandChip(
+                        label = font.label,
                         selected = themeConfig.fontChoice == font,
                         onClick = { onFontChoiceSelected(font) },
-                        label = { Text(font.label, style = MaterialTheme.typography.labelLarge) },
                         modifier = Modifier.testTag("font_choice_${font.name.lowercase()}")
                     )
                 }
@@ -228,33 +293,63 @@ internal fun AppearanceAndWatermarkSection(
         }
 
         if (showIcons) {
-            Text(stringResource(R.string.settings_app_icon), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.settings_app_icon),
+                style = MaterialTheme.typography.titleSmall,
+                color = extended.textPrimary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 AppIconOption.entries.forEach { option ->
-                    FilterChip(
-                        selected = themeConfig.appIcon == option,
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onAppIconSelected(option)
-                        },
-                        leadingIcon = {
-                            Box(
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(option.previewHex))
-                                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    val isSelected = themeConfig.appIcon == option
+                    Row(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 38.dp)
+                            .clip(BrandChipShape)
+                            .then(
+                                if (isSelected) {
+                                    Modifier.background(extended.primaryGradient, BrandChipShape)
+                                } else {
+                                    Modifier
+                                        .background(extended.card, BrandChipShape)
+                                        .border(1.dp, extended.cardBorder, BrandChipShape)
+                                }
                             )
-                        },
-                        label = { Text(option.label) },
-                        modifier = Modifier.testTag("app_icon_${option.id}")
-                    )
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onAppIconSelected(option)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .testTag("app_icon_${option.id}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(Color(option.previewHex))
+                                .border(
+                                    1.dp,
+                                    if (isSelected) Color(0xFF05060C) else extended.cardBorder,
+                                    CircleShape
+                                )
+                        )
+                        Text(
+                            text = option.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isSelected) Color(0xFF05060C) else extended.textSecondary
+                        )
+                    }
                 }
             }
         }
 
         if (showWatermark) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BrandDivider()
             val watermarkSummary = when (watermarkConfig.mode) {
                 WatermarkMode.NONE -> "None (Off — optional & user-controlled)"
                 WatermarkMode.TEXT -> "Text: \"${watermarkConfig.text.ifBlank { "Custom" }}\" • ${watermarkConfig.position.label}"
@@ -263,7 +358,7 @@ internal fun AppearanceAndWatermarkSection(
             SettingActionRow(
                 title = "Watermark Studio",
                 subtitle = watermarkSummary,
-                icon = Icons.Filled.Badge,
+                icon = Icons.Outlined.Badge,
                 testTag = "settings_watermark_row",
                 onClick = onOpenWatermarkStudio
             )
@@ -278,13 +373,12 @@ internal fun OverlayLinkSection(
     searchQuery: String,
     onOpenOverlaySettings: () -> Unit
 ) {
-    // Hide overlay section completely when No-Overlay Mode is active (unavailable or denied)
     if (permissionState.isNoOverlayMode) return
     if (!matchesSearch(searchQuery, "overlay", "floating", "hud", "bubble", "handedness")) {
         return
     }
 
-    SettingsGroupCard(icon = Icons.Filled.Layers, title = "FLOATING HUD OVERLAY") {
+    SettingsGroupCard(icon = Icons.Outlined.Layers, title = "FLOATING HUD OVERLAY") {
         val summary = buildString {
             append(if (overlayConfig.enabled) "Active" else "Off")
             append(" • ${overlayConfig.bubbleSizeDp.toInt()}dp")
@@ -325,36 +419,48 @@ internal fun PermissionsSettingsSection(
     val extended = LocalCapturaColors.current
     val permsOk = permissionState.allRequiredGranted
 
-    SettingsGroupCard(icon = Icons.Filled.Security, title = "PERMISSIONS & SYSTEM ACCESS") {
-        Surface(
+    SettingsGroupCard(icon = Icons.Outlined.Security, title = "PERMISSIONS & SYSTEM ACCESS") {
+        BrandCard(
             onClick = onOpenPermissionsWizard,
-            shape = MaterialTheme.shapes.medium,
-            color = if (permsOk) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.errorContainer,
+            backgroundColor = extended.surface,
+            borderColor = if (permsOk) extended.success.copy(alpha = 0.45f) else extended.recordRed.copy(alpha = 0.65f),
+            contentPadding = PaddingValues(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("settings_permissions_row")
         ) {
             Row(
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Filled.CheckCircle,
+                    imageVector = Icons.Outlined.CheckCircle,
                     contentDescription = null,
-                    tint = if (permsOk) extended.success else MaterialTheme.colorScheme.error
+                    tint = if (permsOk) extended.success else extended.recordRed,
+                    modifier = Modifier.size(24.dp)
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_permissions_title), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = stringResource(R.string.settings_permissions_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = extended.textPrimary
+                    )
                     Text(
                         text = stringResource(
                             if (permsOk) R.string.settings_permissions_ok else R.string.settings_permissions_missing
                         ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (permsOk) extended.success else MaterialTheme.colorScheme.error
+                        color = if (permsOk) extended.success else extended.recordRed
                     )
                 }
-                Text("Wizard", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    text = "WIZARD",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        letterSpacing = 0.6.sp
+                    ),
+                    color = extended.gradientStart
+                )
             }
         }
 
@@ -386,36 +492,41 @@ private fun PermissionRowItem(
     onFix: () -> Unit
 ) {
     val extended = LocalCapturaColors.current
-    val (statusLabel, isHealthy) = when (status) {
-        PermissionGrantStatus.Granted -> "Granted" to true
-        PermissionGrantStatus.NotRequired -> "Not Required" to true
-        PermissionGrantStatus.Denied -> (if (isOptional) "Optional — Off" else "Denied") to isOptional
-        PermissionGrantStatus.PermanentlyDenied -> "Denied in Settings" to false
+    val statusLabel = when (status) {
+        PermissionGrantStatus.Granted -> "Granted"
+        PermissionGrantStatus.NotRequired -> "Not Required"
+        PermissionGrantStatus.Denied -> if (isOptional) "Optional — Off" else "Denied"
+        PermissionGrantStatus.PermanentlyDenied -> "Denied in Settings"
     }
     val showFixButton = status != PermissionGrantStatus.Granted && status != PermissionGrantStatus.NotRequired
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = extended.textPrimary
+            )
             Text(
                 text = statusLabel,
                 style = MaterialTheme.typography.labelSmall,
                 color = when {
                     status == PermissionGrantStatus.Granted || status == PermissionGrantStatus.NotRequired -> extended.success
-                    isOptional -> MaterialTheme.colorScheme.onSurfaceVariant
-                    else -> MaterialTheme.colorScheme.error
+                    isOptional -> extended.textSecondary
+                    else -> extended.recordRed
                 }
             )
         }
         if (showFixButton) {
-            OutlinedButton(
+            BrandOutlinedButton(
+                text = if (isOptional) "Allow" else "Fix",
                 onClick = onFix,
                 modifier = Modifier.testTag("fix_perm_${title.lowercase().replace(' ', '_')}")
-            ) {
-                Text(if (isOptional) "Allow" else "Fix")
-            }
+            )
         }
     }
 }
@@ -430,25 +541,25 @@ internal fun BackupAndResetSection(
         return
     }
 
-    SettingsGroupCard(icon = Icons.Filled.SaveAlt, title = "BACKUP & RESET") {
+    val extended = LocalCapturaColors.current
+    SettingsGroupCard(icon = Icons.Outlined.SaveAlt, title = "BACKUP & RESET") {
         SettingActionRow(
             title = "Backup / Restore Settings (JSON)",
             subtitle = "Export all preferences as portable JSON or restore from a previous backup",
             testTag = "settings_backup_restore_row",
             onClick = onOpenBackupRestore
         )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        TextButton(
+        BrandDivider()
+        BrandOutlinedButton(
+            text = "Reset All Settings to Defaults",
+            icon = Icons.Outlined.RestartAlt,
             onClick = onOpenResetDialog,
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            borderColor = extended.recordRed,
+            textColor = extended.recordRed,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("settings_reset_all_row")
-        ) {
-            Icon(Icons.Filled.RestartAlt, null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Reset All Settings to Defaults")
-        }
+        )
     }
 }
 
@@ -482,26 +593,23 @@ internal fun AboutAndPrivacySection(
     }
 
     val extended = LocalCapturaColors.current
-    SettingsGroupCard(icon = Icons.Filled.Info, title = "ABOUT & PRIVACY") {
-        Surface(
-            shape = MaterialTheme.shapes.medium,
-            color = extended.success.copy(alpha = 0.1f),
+    SettingsGroupCard(icon = Icons.Outlined.Info, title = "ABOUT & PRIVACY") {
+        BrandCard(
+            backgroundColor = extended.surface,
+            borderColor = extended.success.copy(alpha = 0.45f),
+            contentPadding = PaddingValues(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, extended.success.copy(alpha = 0.4f), MaterialTheme.shapes.medium)
                 .testTag("about_privacy_pledge")
         ) {
-            Row(
-                modifier = Modifier.padding(12.dp),
-                verticalAlignment = Alignment.Top
-            ) {
+            Row(verticalAlignment = Alignment.Top) {
                 Icon(
-                    imageVector = Icons.Filled.Shield,
+                    imageVector = Icons.Outlined.Shield,
                     contentDescription = null,
                     tint = extended.success,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(24.dp)
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
                         text = stringResource(R.string.settings_privacy_note_title),
@@ -512,7 +620,7 @@ internal fun AboutAndPrivacySection(
                     Text(
                         text = stringResource(R.string.settings_privacy_note_body),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = extended.textSecondary
                     )
                 }
             }
@@ -523,41 +631,45 @@ internal fun AboutAndPrivacySection(
             is AppIntegrityStatus.OptionalCheckInfo -> integrityStatus.summary
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Filled.VerifiedUser,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
+            BrandLogoMark(size = 40.dp)
             Spacer(modifier = Modifier.width(12.dp))
             Column {
-                Text("Captura Studio v$appVersionLabel", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = "Captura v$appVersionLabel",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = extended.textPrimary
+                )
+                Text(
+                    text = stringResource(R.string.tagline),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = extended.gradientStart
+                )
                 Text(
                     text = integrityText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = extended.textSecondary
                 )
             }
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        SettingActionRow("About Captura", "Architecture, paid license & hardware capabilities", Icons.Filled.Info, "about_info_row") {
+        BrandDivider()
+        SettingActionRow("About Captura", "Architecture, paid license & hardware capabilities", Icons.Outlined.Info, "about_info_row") {
             onOpenDoc(AboutDocType.ABOUT)
         }
-        SettingActionRow("Privacy Policy", "Zero data collection, on-device guarantee & scoped storage", Icons.Filled.Policy, "about_privacy_row") {
+        SettingActionRow("Privacy Policy", "Zero data collection, on-device guarantee & scoped storage", Icons.Outlined.Policy, "about_privacy_row") {
             onOpenDoc(AboutDocType.PRIVACY)
         }
-        SettingActionRow("Terms of Use", "Paid license, user consent & responsible capture", Icons.Filled.Gavel, "about_terms_row") {
+        SettingActionRow("Terms of Use", "Paid license, user consent & responsible capture", Icons.Outlined.Gavel, "about_terms_row") {
             onOpenDoc(AboutDocType.TERMS)
         }
-        SettingActionRow("Disclaimer", "DRM restrictions, audio capture limits & hardware parity", Icons.Filled.Shield, "about_disclaimer_row") {
+        SettingActionRow("Disclaimer", "DRM restrictions, audio capture limits & hardware parity", Icons.Outlined.Shield, "about_disclaimer_row") {
             onOpenDoc(AboutDocType.DISCLAIMER)
         }
-        SettingActionRow("Open-Source Licenses", "Jetpack, Media3, CameraX, Hilt, Coil & fonts", Icons.Filled.Description, "about_licenses_row") {
+        SettingActionRow("Open-Source Licenses", "Jetpack, Media3, CameraX, Hilt, Coil & fonts", Icons.Outlined.Description, "about_licenses_row") {
             onOpenDoc(AboutDocType.LICENSES)
         }
-        SettingActionRow("Rate Captura", "Review the app on Google Play", Icons.Filled.StarRate, "about_rate_row", onRateApp)
-        SettingActionRow("Contact Support", "Email support@captura.studio with device diagnostics", Icons.Filled.Email, "about_support_row", onContactSupport)
-        SettingActionRow("Send Feedback", "Suggest features or improvements", Icons.Filled.Feedback, "about_feedback_row", onSendFeedback)
+        SettingActionRow("Rate Captura", "Review the app on Google Play", Icons.Outlined.StarRate, "about_rate_row", onRateApp)
+        SettingActionRow("Contact Support", "Email support@captura.studio with device diagnostics", Icons.Outlined.Email, "about_support_row", onContactSupport)
+        SettingActionRow("Send Feedback", "Suggest features or improvements", Icons.Outlined.Feedback, "about_feedback_row", onSendFeedback)
     }
 }

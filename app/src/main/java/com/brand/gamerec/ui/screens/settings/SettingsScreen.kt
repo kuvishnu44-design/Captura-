@@ -8,10 +8,10 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,25 +22,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.RadioButtonChecked
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,12 +45,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -65,7 +59,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brand.gamerec.R
 import com.brand.gamerec.core.permissions.PermissionStep
-import com.brand.gamerec.settings.WatermarkMode
+import com.brand.gamerec.ui.theme.BrandButton
+import com.brand.gamerec.ui.theme.BrandCard
+import com.brand.gamerec.ui.theme.BrandLoadingView
+import com.brand.gamerec.ui.theme.BrandOutlinedButton
+import com.brand.gamerec.ui.theme.BrandTextField
+import com.brand.gamerec.ui.theme.BrandTopBar
+import com.brand.gamerec.ui.theme.LocalCapturaColors
 import kotlinx.coroutines.launch
 
 @Composable
@@ -80,6 +80,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val extended = LocalCapturaColors.current
 
     var showTemplateDialog by remember { mutableStateOf(false) }
     var showFolderDialog by remember { mutableStateOf(false) }
@@ -183,7 +184,7 @@ fun SettingsScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = Color.Transparent,
+        containerColor = extended.background,
         modifier = modifier
             .fillMaxSize()
             .testTag("settings_screen")
@@ -196,15 +197,7 @@ fun SettingsScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator()
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Loading Studio Settings…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    BrandLoadingView(message = "Loading studio settings…")
                 }
             }
 
@@ -213,39 +206,40 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(24.dp),
+                        .padding(20.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.extraLarge,
-                        color = MaterialTheme.colorScheme.errorContainer,
+                    BrandCard(
+                        borderColor = extended.recordRed,
+                        contentPadding = PaddingValues(24.dp),
                         modifier = Modifier.widthIn(max = 460.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(24.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.ErrorOutline,
+                                imageVector = Icons.Outlined.ErrorOutline,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(36.dp)
+                                tint = extended.recordRed,
+                                modifier = Modifier.size(32.dp)
                             )
                             Text(
                                 text = "Settings Unavailable",
                                 style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                                color = extended.textPrimary
                             )
                             Text(
                                 text = state.message,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                color = extended.textSecondary,
                                 textAlign = TextAlign.Center
                             )
-                            Button(onClick = viewModel::refreshDiagnostics) {
-                                Text("Retry")
-                            }
+                            BrandButton(
+                                text = "Retry",
+                                onClick = viewModel::refreshDiagnostics
+                            )
                         }
                     }
                 }
@@ -261,216 +255,214 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    BrandTopBar(
+                        title = stringResource(R.string.settings_title),
+                        subtitle = stringResource(R.string.tagline),
+                        showLogoMark = true
+                    )
+
                     Column(
-                        modifier = Modifier.widthIn(max = 620.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = stringResource(R.string.settings_title),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = viewModel::setSearchQuery,
-                            placeholder = { Text(stringResource(R.string.settings_search_hint)) },
-                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                            trailingIcon = {
-                                if (query.isNotEmpty()) {
-                                    IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.large,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("search_settings_input")
-                        )
-
-                        val anyVisible = hasAnyMatchingSetting(query)
-                        if (!anyVisible) {
-                            Surface(
-                                shape = MaterialTheme.shapes.extraLarge,
-                                color = MaterialTheme.colorScheme.surfaceContainer,
+                        Column(
+                            modifier = Modifier.widthIn(max = 620.dp),
+                            verticalArrangement = Arrangement.spacedBy(24.dp)
+                        ) {
+                            BrandTextField(
+                                value = query,
+                                onValueChange = viewModel::setSearchQuery,
+                                placeholder = stringResource(R.string.settings_search_hint),
+                                leadingIcon = Icons.Outlined.Search,
+                                trailingClear = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("settings_search_empty")
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(28.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    .testTag("search_settings_input")
+                            )
+
+                            val anyVisible = hasAnyMatchingSetting(query)
+                            if (!anyVisible) {
+                                BrandCard(
+                                    contentPadding = PaddingValues(24.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("settings_search_empty")
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.SearchOff,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(36.dp)
-                                    )
-                                    Text(
-                                        text = "No settings match \"$query\"",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Text(
-                                        text = "Try searching for 4K, FPS, microphone, shake, template, AMOLED, icon, or backup.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    OutlinedButton(onClick = { viewModel.setSearchQuery("") }) {
-                                        Text("Clear Search")
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.SearchOff,
+                                            contentDescription = null,
+                                            tint = extended.textSecondary,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                        Text(
+                                            text = "No settings match \"$query\"",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = extended.textPrimary,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = "Try searching for 4K, FPS, microphone, shake, template, AMOLED, or backup.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = extended.textSecondary,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        BrandOutlinedButton(
+                                            text = "Clear Search",
+                                            onClick = { viewModel.setSearchQuery("") }
+                                        )
                                     }
                                 }
-                            }
-                        } else {
-                            PermissionsSettingsSection(
-                                permissionState = data.permissionState,
-                                searchQuery = query,
-                                onOpenPermissionsWizard = onOpenPermissions,
-                                onFixPermissionStep = { step ->
-                                    when (step) {
-                                        PermissionStep.RECORD_AUDIO,
-                                        PermissionStep.POST_NOTIFICATIONS,
-                                        PermissionStep.CAMERA -> {
-                                            val perm = step.manifestPermission
-                                            if (perm != null) {
-                                                runtimePermLauncher.launch(arrayOf(perm))
-                                            } else {
-                                                viewModel.openAppSettings()
+                            } else {
+                                PermissionsSettingsSection(
+                                    permissionState = data.permissionState,
+                                    searchQuery = query,
+                                    onOpenPermissionsWizard = onOpenPermissions,
+                                    onFixPermissionStep = { step ->
+                                        when (step) {
+                                            PermissionStep.RECORD_AUDIO,
+                                            PermissionStep.POST_NOTIFICATIONS,
+                                            PermissionStep.CAMERA -> {
+                                                val perm = step.manifestPermission
+                                                if (perm != null) {
+                                                    runtimePermLauncher.launch(arrayOf(perm))
+                                                } else {
+                                                    viewModel.openAppSettings()
+                                                }
                                             }
+                                            PermissionStep.SYSTEM_ALERT_WINDOW -> viewModel.openOverlaySystemSettings()
+                                            PermissionStep.BATTERY_OPTIMIZATION -> viewModel.openBatteryOptimizationSettings()
                                         }
-                                        PermissionStep.SYSTEM_ALERT_WINDOW -> viewModel.openOverlaySystemSettings()
-                                        PermissionStep.BATTERY_OPTIMIZATION -> viewModel.openBatteryOptimizationSettings()
                                     }
-                                }
-                            )
+                                )
 
-                            VideoSettingsSection(
-                                icon = Icons.Filled.Videocam,
-                                settings = rec,
-                                capabilities = data.capabilities,
-                                effectiveSummary = data.effectiveSummary,
-                                searchQuery = query,
-                                onResolutionSelected = viewModel::setResolutionTier,
-                                onCustomResolutionApplied = viewModel::setCustomResolution,
-                                onFpsSelected = viewModel::setTargetFps,
-                                onBitrateChange = viewModel::setBitrateMbps,
-                                onBitrateModeSelected = viewModel::setBitrateMode,
-                                onCodecSelected = viewModel::setVideoCodec,
-                                onContainerSelected = viewModel::setVideoContainer,
-                                onOrientationSelected = viewModel::setOrientation,
-                                onKeyframeChange = viewModel::setKeyframeIntervalSec
-                            )
+                                VideoSettingsSection(
+                                    icon = Icons.Outlined.Videocam,
+                                    settings = rec,
+                                    capabilities = data.capabilities,
+                                    effectiveSummary = data.effectiveSummary,
+                                    searchQuery = query,
+                                    onResolutionSelected = viewModel::setResolutionTier,
+                                    onCustomResolutionApplied = viewModel::setCustomResolution,
+                                    onFpsSelected = viewModel::setTargetFps,
+                                    onBitrateChange = viewModel::setBitrateMbps,
+                                    onBitrateModeSelected = viewModel::setBitrateMode,
+                                    onCodecSelected = viewModel::setVideoCodec,
+                                    onContainerSelected = viewModel::setVideoContainer,
+                                    onOrientationSelected = viewModel::setOrientation,
+                                    onKeyframeChange = viewModel::setKeyframeIntervalSec
+                                )
 
-                            AudioSettingsSection(
-                                icon = Icons.Filled.GraphicEq,
-                                settings = rec,
-                                searchQuery = query,
-                                onSourceSelected = viewModel::setAudioSourceMode,
-                                onInternalGainChange = viewModel::setInternalAudioGain,
-                                onMicGainChange = viewModel::setMicAudioGain,
-                                onNoiseSuppressionChange = viewModel::setNoiseSuppression,
-                                onSampleRateSelected = viewModel::setAudioSampleRateHz,
-                                onSeparateTracksChange = viewModel::setSeparateAudioTracks
-                            )
+                                AudioSettingsSection(
+                                    icon = Icons.Outlined.GraphicEq,
+                                    settings = rec,
+                                    searchQuery = query,
+                                    onSourceSelected = viewModel::setAudioSourceMode,
+                                    onInternalGainChange = viewModel::setInternalAudioGain,
+                                    onMicGainChange = viewModel::setMicAudioGain,
+                                    onNoiseSuppressionChange = viewModel::setNoiseSuppression,
+                                    onSampleRateSelected = viewModel::setAudioSampleRateHz,
+                                    onSeparateTracksChange = viewModel::setSeparateAudioTracks
+                                )
 
-                            RecordingControlsSection(
-                                icon = Icons.Filled.RadioButtonChecked,
-                                settings = rec,
-                                overlayConfig = snapshot.overlayConfig,
-                                permissionState = data.permissionState,
-                                searchQuery = query,
-                                onCountdownSelected = viewModel::setCountdownSeconds,
-                                onBubbleEnabledChange = viewModel::setOverlayEnabled,
-                                onNotificationStopChange = viewModel::setNotificationStopEnabled,
-                                onStandbyNotificationChange = viewModel::setStandbyNotificationEnabled,
-                                onFacecamEnabledChange = { enable ->
-                                    if (enable) {
-                                        val hasCam = ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.CAMERA
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        if (hasCam) {
-                                            viewModel.setFacecamEnabled(true)
+                                RecordingControlsSection(
+                                    icon = Icons.Outlined.RadioButtonChecked,
+                                    settings = rec,
+                                    overlayConfig = snapshot.overlayConfig,
+                                    permissionState = data.permissionState,
+                                    searchQuery = query,
+                                    onCountdownSelected = viewModel::setCountdownSeconds,
+                                    onBubbleEnabledChange = viewModel::setOverlayEnabled,
+                                    onNotificationStopChange = viewModel::setNotificationStopEnabled,
+                                    onStandbyNotificationChange = viewModel::setStandbyNotificationEnabled,
+                                    onFacecamEnabledChange = { enable ->
+                                        if (enable) {
+                                            val hasCam = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.CAMERA
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (hasCam) {
+                                                viewModel.setFacecamEnabled(true)
+                                            } else {
+                                                facecamPermLauncher.launch(Manifest.permission.CAMERA)
+                                            }
                                         } else {
-                                            facecamPermLauncher.launch(Manifest.permission.CAMERA)
+                                            viewModel.setFacecamEnabled(false)
                                         }
-                                    } else {
-                                        viewModel.setFacecamEnabled(false)
-                                    }
-                                },
-                                onFacecamCornerSelected = viewModel::setFacecamCorner,
-                                onShakeStopChange = viewModel::setShakeToStopEnabled,
-                                onShakeSensitivityChange = viewModel::setShakeSensitivityG,
-                                onRequestQuickTile = viewModel::requestAddQuickSettingsTile,
-                                onAutoStopLowStorageChange = viewModel::setAutoStopLowStorage,
-                                onLowStorageThresholdChange = viewModel::setLowStorageThresholdMb,
-                                onPauseOnCallChange = viewModel::setPauseOnIncomingCall
-                            )
+                                    },
+                                    onFacecamCornerSelected = viewModel::setFacecamCorner,
+                                    onShakeStopChange = viewModel::setShakeToStopEnabled,
+                                    onShakeSensitivityChange = viewModel::setShakeSensitivityG,
+                                    onRequestQuickTile = viewModel::requestAddQuickSettingsTile,
+                                    onAutoStopLowStorageChange = viewModel::setAutoStopLowStorage,
+                                    onLowStorageThresholdChange = viewModel::setLowStorageThresholdMb,
+                                    onPauseOnCallChange = viewModel::setPauseOnIncomingCall
+                                )
 
-                            StorageSettingsSection(
-                                icon = Icons.Filled.Folder,
-                                storageSettings = snapshot.storageSettings,
-                                storageSummary = data.storageSummary,
-                                filenamePreview = data.filenamePreview,
-                                searchQuery = query,
-                                onEditSaveFolder = { showFolderDialog = true },
-                                onEditFilenameTemplate = { showTemplateDialog = true },
-                                onAutoDeleteChange = viewModel::setAutoDeleteEnabled,
-                                onAutoDeleteDaysChange = viewModel::setAutoDeleteDays,
-                                onCleanUpNow = viewModel::runAutoDeleteCleanupNow
-                            )
+                                StorageSettingsSection(
+                                    icon = Icons.Outlined.Folder,
+                                    storageSettings = snapshot.storageSettings,
+                                    storageSummary = data.storageSummary,
+                                    filenamePreview = data.filenamePreview,
+                                    searchQuery = query,
+                                    onEditSaveFolder = { showFolderDialog = true },
+                                    onEditFilenameTemplate = { showTemplateDialog = true },
+                                    onAutoDeleteChange = viewModel::setAutoDeleteEnabled,
+                                    onAutoDeleteDaysChange = viewModel::setAutoDeleteDays,
+                                    onCleanUpNow = viewModel::runAutoDeleteCleanupNow
+                                )
 
-                            AppearanceAndWatermarkSection(
-                                themeConfig = snapshot.themeConfig,
-                                watermarkConfig = snapshot.watermarkConfig,
-                                searchQuery = query,
-                                onThemeModeSelected = viewModel::setThemeMode,
-                                onAccentPresetSelected = viewModel::setAccentPreset,
-                                onOpenCustomAccentHex = { showCustomHexDialog = true },
-                                onFontChoiceSelected = viewModel::setFontChoice,
-                                onAppIconSelected = viewModel::setAppIconOption,
-                                onOpenWatermarkStudio = { showWatermarkDialog = true }
-                            )
+                                AppearanceAndWatermarkSection(
+                                    themeConfig = snapshot.themeConfig,
+                                    watermarkConfig = snapshot.watermarkConfig,
+                                    searchQuery = query,
+                                    onThemeModeSelected = viewModel::setThemeMode,
+                                    onAccentPresetSelected = viewModel::setAccentPreset,
+                                    onOpenCustomAccentHex = { showCustomHexDialog = true },
+                                    onFontChoiceSelected = viewModel::setFontChoice,
+                                    onAppIconSelected = viewModel::setAppIconOption,
+                                    onOpenWatermarkStudio = { showWatermarkDialog = true }
+                                )
 
-                            OverlayLinkSection(
-                                overlayConfig = snapshot.overlayConfig,
-                                permissionState = data.permissionState,
-                                searchQuery = query,
-                                onOpenOverlaySettings = onOpenOverlaySettings
-                            )
+                                OverlayLinkSection(
+                                    overlayConfig = snapshot.overlayConfig,
+                                    permissionState = data.permissionState,
+                                    searchQuery = query,
+                                    onOpenOverlaySettings = onOpenOverlaySettings
+                                )
 
-                            BackupAndResetSection(
-                                searchQuery = query,
-                                onOpenBackupRestore = {
-                                    scope.launch {
-                                        exportedJsonSnapshot = viewModel.generateBackupJson()
-                                        showBackupDialog = true
-                                    }
-                                },
-                                onOpenResetDialog = { showResetDialog = true }
-                            )
+                                BackupAndResetSection(
+                                    searchQuery = query,
+                                    onOpenBackupRestore = {
+                                        scope.launch {
+                                            exportedJsonSnapshot = viewModel.generateBackupJson()
+                                            showBackupDialog = true
+                                        }
+                                    },
+                                    onOpenResetDialog = { showResetDialog = true }
+                                )
 
-                            AboutAndPrivacySection(
-                                appVersionLabel = data.appVersionLabel,
-                                integrityStatus = data.integrityStatus,
-                                searchQuery = query,
-                                onOpenDoc = { activeAboutDoc = it },
-                                onRateApp = viewModel::openRateApp,
-                                onContactSupport = { viewModel.openSupportEmail(isFeedback = false) },
-                                onSendFeedback = { viewModel.openSupportEmail(isFeedback = true) }
-                            )
+                                AboutAndPrivacySection(
+                                    appVersionLabel = data.appVersionLabel,
+                                    integrityStatus = data.integrityStatus,
+                                    searchQuery = query,
+                                    onOpenDoc = { activeAboutDoc = it },
+                                    onRateApp = viewModel::openRateApp,
+                                    onContactSupport = { viewModel.openSupportEmail(isFeedback = false) },
+                                    onSendFeedback = { viewModel.openSupportEmail(isFeedback = true) }
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
                         }
-
-                        Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
 
@@ -558,7 +550,7 @@ private val searchableKeywords = listOf(
     "space", "free", "auto-delete", "cleanup", "old", "days",
     "appearance", "theme", "surface", "amoled", "dark", "light", "system", "accent", "color", "neon",
     "cyber", "toxic", "crimson", "sunset", "ice", "purple", "gold", "stealth", "gradient", "hex",
-    "font", "typography", "orbitron", "chakra", "space grotesk", "rajdhani", "mono", "icon", "launcher",
+    "font", "typography", "sora", "dm sans", "jakarta", "studio", "orbitron", "chakra", "space grotesk", "rajdhani", "inter", "mono", "icon", "launcher",
     "alternate", "watermark", "logo", "text", "image", "none",
     "overlay", "floating", "hud", "facecam", "handedness",
     "permissions", "microphone", "camera", "battery",

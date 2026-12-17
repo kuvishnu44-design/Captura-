@@ -6,7 +6,6 @@
     <!-- Navigation -->
     <string name="nav_home">Capture</string>
     <string name="nav_library">Library</string>
-    <string name="nav_profiles">Profiles</string>
     <string name="nav_settings">Settings</string>
 
     <!-- Notification Channels -->
@@ -66,6 +65,7 @@
     <string name="home_tap_to_record">START CAPTURE</string>
     <string name="home_quick_presets">Quick Quality Presets</string>
     <string name="home_permissions_missing">Required permissions missing — Tap to fix</string>
+    <string name="home_last_recording">Last Recording</string>
 
     <!-- Library, Player & Trimmer -->
     <string name="library_title">Capture Library</string>
@@ -73,11 +73,6 @@
     <string name="library_empty_body">Your recorded gameplay sessions and screenshots will appear here with instant Media3 trim, rename, and share.</string>
     <string name="player_title">Clip Player</string>
     <string name="trimmer_title">Precision Trimmer</string>
-
-    <!-- Profiles -->
-    <string name="profiles_title">Game Profiles</string>
-    <string name="profiles_empty_title">No Game Profiles Configured</string>
-    <string name="profiles_empty_body">Bind custom FPS, resolution, bitrate, and audio mix profiles to individual installed games.</string>
 
     <!-- Settings & Overlay Customization -->
     <string name="settings_title">Studio Settings</string>
