@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_captura_mark_1797422786421"
+        android:drawable="@drawable/captura_launcher_logo_1797608294059"
         android:gravity="center" />
 </layer-list>
